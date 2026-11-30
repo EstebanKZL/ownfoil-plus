@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Optional, Tuple
 import json
 import os
+import shutil
 from constants import *
 
 # Shared log format used by the app, workers and the Gunicorn logger
@@ -443,6 +444,40 @@ def human_size(n):
         if size < 1024 or unit == 'TB':
             return f'{size:.1f} {unit}'
         size /= 1024
+
+
+# errno ENOSPC / EDQUOT, and Windows' ERROR_HANDLE_DISK_FULL / ERROR_DISK_FULL.
+_DISK_FULL_ERRNO = {28, 122}
+_DISK_FULL_WINERROR = {39, 112}
+
+
+def is_disk_full(exc):
+    """True when `exc` (or what caused it) is the disk running out of room."""
+    seen = set()
+    while exc is not None and id(exc) not in seen:
+        seen.add(id(exc))
+        if isinstance(exc, OSError) and (exc.errno in _DISK_FULL_ERRNO
+                                         or getattr(exc, 'winerror', None) in _DISK_FULL_WINERROR):
+            return True
+        exc = exc.__cause__ or exc.__context__
+    return False
+
+
+class DiskFullError(OSError):
+    """A write that stopped because the disk filled up, said plainly."""
+
+
+def disk_full_error(path, needed=None):
+    """The error a task fails with when the disk under `path` filled up while writing
+    it: which disk, how much room is left and, when known, how much was needed."""
+    folder = os.path.dirname(os.path.abspath(str(path))) or '.'
+    try:
+        free = human_size(shutil.disk_usage(folder).free)
+    except OSError:
+        free = 'unknown'
+    need = f' (about {human_size(needed)} needed)' if needed else ''
+    return DiskFullError(28, f'Not enough free space to write {os.path.basename(str(path))} '
+                             f'in {folder}: {free} free{need}. Free some space and try again.')
 
 
 def servable_library_file(filepath):

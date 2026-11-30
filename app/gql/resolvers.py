@@ -106,7 +106,7 @@ def _title_cols(driver: str, sel: "Selection") -> str:
             # day, unless it is already in the library.
             cols.append("(SELECT COUNT(DISTINCT a.app_id) FROM main.apps a "
                         "WHERE a.title_id = ot.id AND a.app_type = 'DLC' "
-                        f"AND (a.owned OR NOT {_DLC_UPCOMING})) AS dlc_total")
+                        f"AND (a.owned OR NOT ({_DLC_UPCOMING} OR {_dlc_unused_language()}))) AS dlc_total")
             cols.append("(SELECT COUNT(DISTINCT a.app_id) FROM main.apps a "
                         "WHERE a.title_id = ot.id AND a.app_type = 'DLC' AND a.owned) AS dlc_owned")
     return ", ".join(cols)
@@ -132,6 +132,16 @@ f.keep AS keep
 _TITLEDB = "titledb.titles"
 # A DLC app row whose release date is still ahead: not out yet, so not missing.
 _DLC_UPCOMING = "(COALESCE(a.release_date, '') > date('now', 'localtime'))"
+# A DLC app row that is a language pack in a language not chosen in Settings
+# (dlc_languages.py, registered on each connection by db.py): not missing either.
+_DLC_UNUSED_LANGUAGE = "(op_dlc_hidden((SELECT name FROM titledb.titles WHERE id = a.app_id)) = 1)"
+
+
+def _dlc_unused_language():
+    """`_DLC_UNUSED_LANGUAGE`, or plain false while no language is chosen (the default):
+    no name lookup per DLC then."""
+    import dlc_languages
+    return _DLC_UNUSED_LANGUAGE if dlc_languages.chosen_languages() else "0"
 
 # Is the highest known version of this app id owned? Correlated so it reads the same
 # whether or not the outer query groups, and NULL-safe: an app with nothing owned is
@@ -580,6 +590,7 @@ def _hydrate_titledb_dlc(titles: List[Title], sel: "Selection") -> None:
             version=int(r.version) if r.version is not None else None,
             titledb=_build_title(r, with_apps=False, with_files=False)
                     if want_titledb and r._mapping.get('title_id') else None,
+            **_dlc_language(r),
         ))
     # Then the DLC only the catalogue lists (cnmts.json has just the dumped ones, so
     # Biomutant's language packs are only here): every id in each game's DLC range,
@@ -606,11 +617,23 @@ def _hydrate_titledb_dlc(titles: List[Title], sel: "Selection") -> None:
             known.append(TitledbDlc(
                 app_id=r.dlc_app_id, version=0,
                 titledb=_build_title(r, with_apps=False, with_files=False)
-                        if want_titledb and r._mapping.get('title_id') else None))
+                        if want_titledb and r._mapping.get('title_id') else None,
+                **_dlc_language(r)))
         for known in by_id.values():
             known.sort(key=lambda d: d.app_id)
     for t in titles:
         t.available_dlc_loaded = by_id.get(t.title_id, [])
+
+
+def _dlc_language(row) -> dict:
+    """A catalogue DLC row's language-pack facts (TitledbDlc.language / unusedLanguage),
+    from its name when the query selected it."""
+    import dlc_languages
+    name = row._mapping.get('name')
+    language = dlc_languages.pack_language(name)
+    chosen = dlc_languages.chosen_languages()
+    return {'language': language,
+            'unused_language': bool(language and chosen and language not in chosen)}
 
 
 def _hydrate_apps_title(apps: List[App], sel: "Selection") -> None:
@@ -853,7 +876,8 @@ def resolve_titles(*, owned: Optional[bool], filter: Optional[TitleFilter],
                     page: int, page_size: int, ctx: GraphQLContext, info,
                     favorite: Optional[bool] = None, console: Optional[str] = None,
                     library_id: Optional[int] = None,
-                    publisher: Optional[str] = None) -> TitleConnection:
+                    publisher: Optional[str] = None,
+                    publishers: Optional[List[str]] = None) -> TitleConnection:
     if not ctx.can_shop:
         return TitleConnection(total=0, items=[])
     page = max(1, page)
@@ -958,9 +982,12 @@ def resolve_titles(*, owned: Optional[bool], filter: Optional[TitleFilter],
     if library_id is not None:
         where.append(_IN_FOLDER.format(title="ot.id"))
         params["folder_id"] = int(library_id)
-    if publisher:
-        where.append("td.publisher = :publisher")
-        params["publisher"] = publisher
+    names = [p for p in ([publisher] if publisher else []) + list(publishers or []) if p][:200]
+    if names:
+        # One publisher or several (the Library's filter): any of them.
+        marks = ",".join(f":pub_{i}" for i in range(len(names)))
+        where.append(f"td.publisher IN ({marks})")
+        params.update({f"pub_{i}": name for i, name in enumerate(names)})
     order_by_sql = order_sql(order_by, TITLE_ORDER, default_order)
 
     where_sql = (" WHERE " + " AND ".join(where)) if where else ""
@@ -1016,7 +1043,8 @@ def resolve_apps(*, owned: Optional[bool], app_type: Optional[List[AppType]],
                   page: int, page_size: int, ctx: GraphQLContext, info,
                   only_pk: Optional[str] = None, console: Optional[str] = None, library_id: Optional[int] = None,
                   favorite: Optional[bool] = None,
-                  publisher: Optional[str] = None) -> AppConnection:
+                  publisher: Optional[str] = None,
+                  publishers: Optional[List[str]] = None) -> AppConnection:
     if not ctx.can_shop:
         return AppConnection(total=0, items=[])
     page = max(1, page)
@@ -1092,9 +1120,12 @@ def resolve_apps(*, owned: Optional[bool], app_type: Optional[List[AppType]],
     if library_id is not None:
         where.append(_IN_FOLDER.format(title="a.title_id"))
         params["folder_id"] = int(library_id)
-    if publisher:
-        where.append("td.publisher = :publisher")
-        params["publisher"] = publisher
+    names = [p for p in ([publisher] if publisher else []) + list(publishers or []) if p][:200]
+    if names:
+        # One publisher or several (the Library's filter): any of them.
+        marks = ",".join(f":pub_{i}" for i in range(len(names)))
+        where.append(f"td.publisher IN ({marks})")
+        params.update({f"pub_{i}": name for i, name in enumerate(names)})
 
     where_sql = (" WHERE " + " AND ".join(where)) if where else ""
     group_sql = " GROUP BY a.app_id" if group_by_app_id else ""
@@ -1371,6 +1402,37 @@ def resolve_duplicate_file_groups(*, ctx: GraphQLContext, info) -> "List[Duplica
     if want_apps and files_by_pk:
         _hydrate_file_apps(list(files_by_pk.keys()), files_by_pk,
                            with_title=want_title, title_sel=title_sel)
+    return groups
+
+
+def resolve_unused_language_packs(*, ctx: GraphQLContext, info) -> "List[LanguagePackGroup]":
+    """Owned language packs in a language not chosen. Admin only; a plain ORM pass like
+    `resolve_outdated_update_groups` - there are few of them."""
+    if not sees_admin(ctx):
+        return []
+    import titles as titles_lib
+    from library import unused_language_pack_groups
+    from .types import LanguagePackGroup
+
+    file_sel = Selection.from_info(info).child("files")
+    want_apps = file_sel.has("apps")
+    groups = []
+    files_by_pk: Dict[int, File] = {}
+    for app, name, language, files in unused_language_pack_groups():
+        title_id = app.title.title_id
+        built = [_build_file(f, include_filepath=True) for f in files]
+        if want_apps:
+            for bf, orig in zip(built, files):
+                bf.apps_loaded = []
+                files_by_pk[int(orig.id)] = bf
+        groups.append(LanguagePackGroup(
+            title_id=title_id,
+            title_name=(titles_lib.get_game_info(title_id) or {}).get('name'),
+            app_id=str(app.app_id).upper(), app_name=name, language=language, files=built))
+    if want_apps and files_by_pk:
+        apps_sel = file_sel.child("apps")
+        _hydrate_file_apps(list(files_by_pk.keys()), files_by_pk,
+                           with_title=apps_sel.has("title"), title_sel=apps_sel.child("title"))
     return groups
 
 
@@ -1722,7 +1784,7 @@ def resolve_stats(*, ctx: GraphQLContext, info) -> LibraryStats:
                COALESCE(SUM(owned_v IS NOT NULL AND known > owned_v), 0)
         FROM (SELECT MAX(CAST(a.app_version AS INTEGER)) AS known,
                      MAX(CASE WHEN a.owned THEN CAST(a.app_version AS INTEGER) END) AS owned_v,
-                     MIN(""" + _DLC_UPCOMING + """) AS upcoming
+                     MIN(""" + _DLC_UPCOMING + " OR " + _dlc_unused_language() + """) AS upcoming
               FROM apps a JOIN main.titles t ON t.id = a.title_id
               WHERE a.app_type = :dlc AND t.have_base = 1
               GROUP BY a.app_id)"""), {"dlc": "DLC"}).first()

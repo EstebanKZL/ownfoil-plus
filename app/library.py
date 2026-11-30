@@ -3,6 +3,7 @@ import re
 import shutil
 from constants import *
 from db import *
+from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 import titles as titles_lib
@@ -695,6 +696,49 @@ def outdated_update_groups():
         groups.append((newest_app_obj, keep_files, remove_entries))
     return groups
 
+def unused_language_pack_groups():
+    """Files > Language packs you don't use: every owned DLC that is a language pack (or
+    voice-over / commentary pack) in a language not chosen in Settings > Library, with
+    its files that may go - identified, not inside a multi-content file (deleting that
+    would take the game with it) and not kept on purpose (Keep).
+
+    Returns a list of (app, name, language, files), by game then DLC id; empty while no
+    language is chosen."""
+    import dlc_languages
+    chosen = dlc_languages.chosen_languages()
+    if not chosen:
+        return []
+    apps = Apps.query.filter_by(app_type=APP_TYPE_DLC, owned=True).all()
+    if not apps:
+        return []
+    names = {}
+    ids = sorted({str(a.app_id).upper() for a in apps if a.app_id})
+    try:
+        for i in range(0, len(ids), 500):
+            chunk = ids[i:i + 500]
+            marks = ",".join(f":i{n}" for n in range(len(chunk)))
+            rows = db.session.execute(text(f"SELECT id, name FROM titledb.titles WHERE id IN ({marks})"),
+                                      {f"i{n}": v for n, v in enumerate(chunk)}).all()
+            names.update({row[0]: row[1] for row in rows})
+    except Exception as e:
+        logger.debug(f'No catalogue names for the language packs: {e}')
+        return []
+    groups, seen = [], set()
+    for app in sorted(apps, key=lambda a: (str(a.app_id), str(a.app_version))):
+        app_id = str(app.app_id).upper()
+        name = names.get(app_id)
+        language = dlc_languages.pack_language(name)
+        if not language or language in chosen:
+            continue
+        files = [f for f in app.files
+                 if f.identified and not f.multicontent and not f.keep and f.id not in seen]
+        if not files:
+            continue
+        seen.update(f.id for f in files)
+        groups.append((app, name, language, files))
+    return groups
+
+
 # --- Duplicate file resolution -------------------------------------------------------
 #
 # A "duplicate" here means: an app (a specific title+content+version) that has more
@@ -925,6 +969,24 @@ def resolve_duplicate_files(keep_file_id, all_file_ids):
     return True
 
 
+def _unused_language_packs(cursor, app_ids):
+    """Of these DLC ids, the language packs in a language not chosen in Settings (by
+    their catalogue name; none while no language is chosen or titledb isn't there)."""
+    import dlc_languages
+    chosen = dlc_languages.chosen_languages()
+    if not chosen or not app_ids:
+        return set()
+    by_upper = {str(a).upper(): a for a in app_ids}
+    marks = ",".join("?" * len(by_upper))
+    try:
+        cursor.execute(f"SELECT id, name FROM titledb.titles WHERE id IN ({marks})",
+                       list(by_upper))
+    except Exception:
+        return set()
+    return {by_upper[row[0]] for row in cursor.fetchall()
+            if row[0] in by_upper and dlc_languages.hidden(row[1], chosen)}
+
+
 def update_title_flags(title_id):
     """Recompute have_base / up_to_date / complete for a single title.
     Wrapped in BEGIN IMMEDIATE to serialize concurrent recomputes and prevent
@@ -977,7 +1039,10 @@ def update_title_flags(title_id):
             dlc_owned[dlc_app_id] = dlc_owned.get(dlc_app_id, False) or bool(owned)
             upcoming = bool(release_date) and str(release_date) > today
             dlc_upcoming[dlc_app_id] = dlc_upcoming.get(dlc_app_id, True) and upcoming
-        complete = all(owned or dlc_upcoming[app_id] for app_id, owned in dlc_owned.items())
+        # A language pack in a language nobody here uses isn't missing either.
+        unused = _unused_language_packs(cursor, [a for a, owned in dlc_owned.items() if not owned])
+        complete = all(owned or dlc_upcoming[app_id] or app_id in unused
+                       for app_id, owned in dlc_owned.items())
 
         cursor.execute(
             "UPDATE titles SET have_base = ?, up_to_date = ?, complete = ? WHERE id = ?",
@@ -993,6 +1058,8 @@ def update_title_flags(title_id):
 
 def update_titles():
     """Batch: recompute all titles. Also removes titles with no owned apps."""
+    import dlc_languages
+    dlc_languages.forget_cache()   # the languages chosen may have just changed
     titles_removed = remove_titles_without_owned_apps()
     if titles_removed > 0:
         logger.info(f"Removed {titles_removed} titles with no owned apps.")

@@ -455,6 +455,13 @@ class TitledbDlc:
         "The DLC's own catalogue metadata - its name and art, which is what a "
         "'missing DLC' list needs to show. Null when titledb has no entry for it.",
         default=None)
+    language: Optional[str] = desc(
+        "When this DLC is a language pack (or voice-over / commentary pack), the "
+        "two-letter code of its language, read from its catalogue name - when the "
+        "query asks for `titledb { name }`. Null for any other DLC.", default=None)
+    unused_language: bool = desc(
+        "A language pack in a language not chosen in Settings > Library: not counted "
+        "as missing. Always false while no language is chosen.", default=False)
 
 
 @described(strawberry.type)
@@ -907,6 +914,19 @@ class OutdatedUpdateGroup:
         "Files under an older owned update version, identified and not part of a "
         "multi-content bundle - the ones safe to remove, each paired with its own "
         "(older) version.")
+
+
+@described(strawberry.type)
+class LanguagePackGroup:
+    """An owned DLC that is a language pack in a language not in use (Settings >
+    Library), with its files that may go - identified, not inside a multi-content
+    file and not kept on purpose. Admin only."""
+    title_id: str = desc("The game this DLC belongs to.")
+    title_name: Optional[str] = desc("The game's display name, if titledb has one.", default=None)
+    app_id: str = desc("The DLC's own application id.")
+    app_name: Optional[str] = desc("The DLC's catalogue name.", default=None)
+    language: str = desc("Two-letter code of the pack's language, read from its name.")
+    files: List[File] = desc("The DLC's files that may be deleted.")
 
 
 @described(strawberry.type)

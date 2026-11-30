@@ -64,6 +64,9 @@ DEFAULT_SETTINGS = {
             # "I have a Switch 2": its games (title ids 04...) show as missing in Sagas and
             # Upcoming releases too. Off, only the ones you have show.
             "switch2": False,
+            # The languages in use: a DLC that is a language pack or commentary in
+            # another language isn't missing (dlc_languages.py). Empty: every DLC counts.
+            "dlc_languages": [],
             "organizer": {
                 "enabled": False,
                 "remove_empty_folders": False,

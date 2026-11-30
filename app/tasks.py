@@ -29,6 +29,7 @@ import settings as settings_lib
 from settings import get_settings, local_media_enabled
 from constants import APP_TYPE_BASE, APP_TYPE_UPD
 from utils import interval_string_to_timedelta, delete_empty_folders, human_size, sanitized_path_parts
+from utils import DiskFullError, disk_full_error, is_disk_full
 from library import (
     add_missing_apps_for_title, update_title_flags,
     add_missing_apps_to_db, update_titles, organize_file,
@@ -1889,7 +1890,12 @@ def _convert_file(file_obj, produce, new_extension, compressed, keep_source=Fals
     before = file_obj.size
     add_temp_file(target)
     try:
-        out = str(produce(source, os.path.dirname(source)))
+        try:
+            out = str(produce(source, os.path.dirname(source)))
+        except Exception as e:
+            if is_disk_full(e) and not isinstance(e, DiskFullError):
+                raise disk_full_error(target, before) from e
+            raise
         output_id = _finalize_conversion(file_obj, out, new_extension, compressed, keep_source)
     finally:
         remove_temp_file(target)
@@ -1918,8 +1924,11 @@ def compress_file_task(file_id, manual=False, keep_original=False, **kwargs):
     if not opts['enabled'] and not manual:
         return
     progress = _task_progress(_current_task_id)
+    # Automatic threads are shared among the compressions running now (this one too).
+    running = Task.query.filter_by(task_name='compress_file', status='running').count() or 1
     output_id = _convert_file(
-        file_obj, lambda source, out_dir: compression.compress_to(source, out_dir, opts, progress=progress),
+        file_obj, lambda source, out_dir: compression.compress_to(source, out_dir, opts, progress=progress,
+                                                                  running=running),
         COMPRESS_EXT[file_obj.extension], True, keep_source=bool(keep_original))
     if output_id:
         # The file that came out goes down the pipeline: identified and verified.
@@ -2015,6 +2024,10 @@ def combine_title_task(title_id, delete_parts=True, **kwargs):
     try:
         logger.info(f'Combining {len(paths)} file(s) of {title_id} into {os.path.basename(out)}')
         merge.combine(paths, out, updates=[update[0].filepath] if update else [], progress=progress)
+    except Exception as e:
+        if is_disk_full(e) and not isinstance(e, DiskFullError):
+            raise disk_full_error(out, sum(f.size or 0 for f in files)) from e
+        raise
     finally:
         remove_temp_file(out)
         for p in paths:
@@ -2068,6 +2081,10 @@ def split_file_task(file_id, delete_original=True, **kwargs):
         logger.info(f'Splitting {f.filename} into {len(outputs)} file(s)')
         written = merge.split(f.filepath, outputs, contents=contents,
                               progress=(lambda x: report(int(x * 100))) if report else None)
+    except Exception as e:
+        if is_disk_full(e) and not isinstance(e, DiskFullError):
+            raise disk_full_error(f.filepath, f.size) from e
+        raise
     finally:
         remove_temp_file(f.filepath)
         for out in outputs.values():

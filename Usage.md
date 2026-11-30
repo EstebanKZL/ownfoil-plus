@@ -53,7 +53,7 @@ The language menu in the navbar offers **Automatic (browser language)** - the de
 
 ## Library view options
 
-`Por página`, beside the pages above and below the games, sets how many a page shows: 10 to 100, each rounded to whole rows of the cards that fit at the window's width (with four cards a row: 12, 20, 32 ... 100), so no row is left short; resizing the window refits it. The Cards view shows at most four cards a row, the Compact view more, smaller ones. `Filtros` groups the filters by ownership, updates and DLC (by the state of the files in the List view), with `Clear filters` at the top. With two or more library folders, `Filtros` also has `Folder` (the folders by name - their paths are never shown) and the sort list a `Folder` order; `Statistics > Space by library` shows each folder with its games, files, size and the free space of its disk. `Filtros > Publisher` keeps the games of one publisher: type in the box to find it in the list of the library's publishers, with how many games each has. A game's page links its publisher to the same filter.
+`Por página`, beside the pages above and below the games, sets how many a page shows: 10 to 100, each rounded to whole rows of the cards that fit at the window's width (with four cards a row: 12, 20, 32 ... 100), so no row is left short; resizing the window refits it. The Cards view shows at most four cards a row, the Compact view more, smaller ones. `Filtros` groups the filters by ownership, updates and DLC (by the state of the files in the List view), with `Clear filters` at the top. With two or more library folders, `Filtros` also has `Folder` (the folders by name - their paths are never shown) and the sort list a `Folder` order; `Statistics > Space by library` shows each folder with its games, files, size and the free space of its disk. `Filtros > Publisher` keeps the games of the publishers you tick in the list of the library's publishers (with how many games each has); type part of a name to narrow the list, and `Choose the ones found` ticks every match at once. A game's page links its publisher to the same filter, with that one publisher ticked.
 
 ## Theme, style and search
 
@@ -115,6 +115,10 @@ It has two tabs. `Local Access` is for when your Switch and your Ownfoil-Plus se
 ## Files page
 
 Admin only. Search and filter every file in the library and act on it (retry identification, verify, compress, decompress, delete), with one-click cleanups for duplicates and outdated updates.
+
+With languages chosen in `Settings > Library > Languages of language packs and commentary`, `Language packs you don't use` lists the language packs, voice-over packs and commentary you have in the other languages. None is selected at first: switch on the ones to delete and press delete; `Keep this DLC` keeps one for good. A file holding several contents is never listed.
+
+A compression, decompression, Combine or Split that runs out of disk room fails saying which folder and how much is free; Combine and Split check the room before they start.
 
 
 ## Tasks page
@@ -259,6 +263,7 @@ Automated library management. Everything in this section shares the `Submit` but
 
 | Setting | Default | Description |
 | --- | --- | --- |
+| `Languages of language packs and commentary` | none | The languages you use. A DLC that is a language pack, voice-over pack or commentary in another language (read from its name: it must say it is such a pack and name one language) no longer counts as missing - in the complete filter, the cards' DLC count, the missing-DLC tile and the game page, which lists it as *Other language*. None chosen: every DLC counts. |
 | `Delete older updates` | disabled | Deletes older update files when a newer version of the same update is in your library. An older update marked *Keep* on its game's page (or with *Keep this update* in *Files > Outdated updates*) is never deleted - for the cheats that only work with that version, say. |
 
 #### File compression
@@ -284,7 +289,7 @@ The compressed file is written next to the original, then every piece of content
 | `Long-distance mode` | disabled | Better ratio on large files, at a higher memory use. |
 | `Compression mode` | `auto` | `solid` gives the best ratio, `block` allows random reads so a file can be streamed or mounted without decompressing it fully. `auto` uses solid for `nsp` and block for `xci`. |
 | `Block size exponent` | `20` | Block size is `2^x`, from `14` to `32`. `20` is 1 MB. Only used in block mode. |
-| `Threads per file` | `0` | Threads a single compression uses, `0` picks automatically. |
+| `Threads per file` | `0` | Threads a single compression uses, `0` picks automatically: the machine's threads shared among the compressions running at once, at least 3 each. |
 
 `Threads per file` multiplies with the number of tasks running at once, so a high value combined with several [I/O tasks](#workers) will oversubscribe your CPU.
 

@@ -24,7 +24,7 @@ const GAME_QUERY = `
                 downloadableFile { id size verificationStatus format contents keep }
             }
             availableDlc {
-                appId version
+                appId version language unusedLanguage
                 titledb { name description iconUrl bannerUrl releaseDate size }
             }
         }
@@ -106,8 +106,14 @@ function ownedExtras(t) {
 
 function missingDlcCount(t) {
     const owned = ownedDlcIds(t);
-    // A DLC not out yet isn't missing until the day it comes.
-    return (t.availableDlc || []).filter(d => !owned.has(d.appId) && !isUpcoming((d.titledb || {}).releaseDate)).length;
+    // A DLC not out yet isn't missing until the day it comes, nor a language pack in a
+    // language nobody here uses (Settings > Library).
+    return (t.availableDlc || []).filter(d => !owned.has(d.appId) && !notCounted(d)).length;
+}
+
+/** A DLC left out of what is missing: not out yet, or a pack in an unused language. */
+function notCounted(d) {
+    return Boolean(d.unusedLanguage) || isUpcoming((d.titledb || {}).releaseDate);
 }
 
 // --- hero -----------------------------------------------------------------------------
@@ -294,10 +300,12 @@ function section(id, icon, title, content) {
     return block.append(content);
 }
 
-function ownedBadge(owned, comingOn) {
+function ownedBadge(owned, comingOn, otherLanguage) {
     if (owned) return statusBadge('ok', 'bi-check-circle', I18N.owned);
     // Not out yet: the day it comes, not "missing".
     if (comingOn) return statusBadge('info', 'bi-calendar-event', I18N.comingOn.replace('{date}', comingOn));
+    // A language pack in a language not in use: listed, but not missing.
+    if (otherLanguage) return statusBadge('muted', 'bi-translate', I18N.otherLanguage);
     return statusBadge('wait', 'bi-dash-circle', I18N.missing);
 }
 
@@ -363,7 +371,7 @@ function updateNotesUrl(t, u) {
  *  `onName` opens something (a DLC's card); `newsUrl` adds the release-notes icon
  *  before the download; `copyId` puts a copy button beside the id in the sub line.
  *  All text goes through .text(): names are real (untrusted) catalogue data. */
-function contentRow({icon, iconUrl, name, sub, owned, file, dataAttrs, details, onName, newsUrl, copyId, iconTone, comingOn, extra}) {
+function contentRow({icon, iconUrl, name, sub, owned, file, dataAttrs, details, onName, newsUrl, copyId, iconTone, comingOn, otherLanguage, extra}) {
     const row = $('<li class="game-row">');
     if (dataAttrs) row.attr(dataAttrs);
     const lead = $('<div class="game-row__lead">');
@@ -386,7 +394,7 @@ function contentRow({icon, iconUrl, name, sub, owned, file, dataAttrs, details, 
     }
     lead.append(text);
     const multi = owned && file && file.contents && file.contents.length > 1;
-    const tail = $('<div class="game-row__tail">').append(ownedBadge(owned, comingOn));
+    const tail = $('<div class="game-row__tail">').append(ownedBadge(owned, comingOn, otherLanguage));
     if (multi) {
         // Inside a Multi file: listed, but downloaded with the whole file.
         tail.append(multiChip(I18N.bundle));
@@ -512,6 +520,7 @@ function renderDlc(t) {
             icon: 'bi-puzzle', iconUrl: meta.iconUrl, name: meta.name || d.appId, sub, owned,
             iconTone: 'dlc',
             comingOn: !owned && isUpcoming(meta.releaseDate) ? formatTitledbDate(meta.releaseDate) : null,
+            otherLanguage: !owned && Boolean(d.unusedLanguage),
             file: owned ? (ownedApps[d.appId] || {}).downloadableFile : null,
             dataAttrs: {'data-dlc': d.appId},
             onName: () => openDlcModal(t, d, owned, (ownedApps[d.appId] || {}).downloadableFile),
@@ -519,8 +528,9 @@ function renderDlc(t) {
             details: meta.description || I18N.noDescription,
         }));
     });
-    // The count leaves out the DLC not out yet, as the Library card does.
-    const counted = dlc.filter(d => ownedIds.has(d.appId) || !isUpcoming((d.titledb || {}).releaseDate)).length;
+    // The count leaves out the DLC not out yet and the packs in unused languages, as
+    // the Library card does.
+    const counted = dlc.filter(d => ownedIds.has(d.appId) || !notCounted(d)).length;
     return section('gameDlc', 'bi-puzzle', `${I18N.dlc} (${ownedIds.size} / ${counted})`, list);
 }
 

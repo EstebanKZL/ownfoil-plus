@@ -40,6 +40,13 @@ def _set_sqlite_pragmas(dbapi_connection, connection_record):
     cursor = dbapi_connection.cursor()
     cursor.execute("PRAGMA foreign_keys=ON")
     cursor.execute("PRAGMA busy_timeout=30000")
+    # op_dlc_hidden(name): a language pack in a language not chosen in Settings, left
+    # out of the missing DLC (dlc_languages.py).
+    try:
+        import dlc_languages
+        dbapi_connection.create_function('op_dlc_hidden', 1, dlc_languages.sql_hidden)
+    except Exception:
+        pass
 
     rows = cursor.execute("PRAGMA database_list").fetchall()
     main_path = next((r[2] for r in rows if r[1] == 'main'), None)
