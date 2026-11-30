@@ -109,15 +109,28 @@
                     </fieldset>
                     {% endif %}
                     {% if library_publishers %}
-                    {# The publisher: typed or picked from the list of the library's. #}
+                    {# The publishers: as many as wanted, from the library's; the search box
+                       narrows the list and can choose every one it finds at once. #}
                     <fieldset class="filter-group">
                         <legend class="filter-group__label"><i class="bi bi-building" aria-hidden="true"></i> {{ t('library.filter_group_publisher') }}</legend>
                         <div class="publisher-filter">
-                            <input type="search" class="form-control form-control-sm" id="publisherFilter" list="publisherList"
-                                   autocomplete="off" placeholder="{{ t('library.publisher_all') }}" aria-label="{{ t('library.filter_group_publisher') }}">
-                            <datalist id="publisherList">
-                                {% for p in library_publishers %}<option value="{{ p.name }}">{{ t('library.publisher_games', n=p.games) }}</option>{% endfor %}
-                            </datalist>
+                            <div class="publisher-filter__find">
+                                <input type="search" class="form-control form-control-sm" id="publisherSearch"
+                                       autocomplete="off" placeholder="{{ t('library.publisher_all') }}" aria-label="{{ t('library.filter_group_publisher') }}">
+                                <button type="button" class="btn btn-sm btn-outline-secondary" id="publisherPickFound" disabled>{{ t('library.publisher_pick_found') }}</button>
+                            </div>
+                            <div class="publisher-filter__list" id="publisherList" role="group" aria-label="{{ t('library.filter_group_publisher') }}">
+                                {% for p in library_publishers %}
+                                <div class="form-check publisher-item" data-name="{{ p.name }}">
+                                    <input type="checkbox" class="form-check-input publisher-toggle" id="publisher{{ loop.index }}" value="{{ p.name }}">
+                                    <label class="form-check-label" for="publisher{{ loop.index }}">{{ p.name }} <span class="publisher-filter__count">{{ t('library.publisher_games', n=p.games) }}</span></label>
+                                </div>
+                                {% endfor %}
+                            </div>
+                            <div class="publisher-filter__foot">
+                                <span id="publisherChosen" aria-live="polite"></span>
+                                <button type="button" class="btn btn-link btn-sm p-0" id="publisherNone" hidden>{{ t('library.publisher_none') }}</button>
+                            </div>
                         </div>
                     </fieldset>
                     {% endif %}
@@ -210,6 +223,7 @@
         unrecognized: {{ t('library.unrecognized') | tojson }},
         notFoundInTitledb: {{ t('library.not_found_in_titledb') | tojson }},
         tileGames: {{ t('library.tile_games') | tojson }},
+        publishersChosen: {{ t('library.publishers_chosen') | tojson }},
         consoleAll: {{ t('library.console_all') | tojson }},
         tileUpdates: {{ t('library.tile_updates') | tojson }},
         tileDlcMissing: {{ t('library.tile_dlc_missing') | tojson }},

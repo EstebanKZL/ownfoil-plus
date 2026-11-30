@@ -220,6 +220,7 @@ const TABS = {
                        || (r.verificationStatus === 'UNVERIFIED' ? I18N.notVerifiedYet : humanizeStatus(r.verificationStatus))},
     duplicates: {kind: 'groups', field: 'duplicates'},
     outdated: {kind: 'groups', field: 'outdated'},
+    languages: {kind: 'groups', field: 'languages'},
     pending: {kind: 'pending', detail: r => [
         r._files ? I18N.pendingFilesCount.replace('{count}', r._files.toLocaleString()) : null,
         ...(r._stages || []).map(humanizeStage),
@@ -392,6 +393,7 @@ const REASONS = {
     SIZE: ['size', I18N.reasonSize],
     DUPLICATE: [null, I18N.reasonDuplicate],
     OLDER_VERSION: ['version', I18N.reasonOlderVersion],
+    LANGUAGE: [null, I18N.reasonOtherLanguage],
 };
 
 /** Why `file` lost to `keepFile` in a decided duplicates group, mirroring
@@ -427,6 +429,23 @@ function normalizeOutdatedGroup(g) {
             app: {titleId: g.titleId, appType: 'UPDATE', label: g.titleName || g.titleId,
                   versionLabel: `v${g.newestVersion}`},
             keep: g.keepFiles, remove: g.remove.map(r => ({reason: 'OLDER_VERSION', file: r.file, version: r.version}))};
+}
+
+/** A language's name in the page's own language ("es" -> "Español"). */
+function languageName(code) {
+    try {
+        const name = new Intl.DisplayNames([document.documentElement.lang || 'en'], {type: 'language'}).of(code);
+        return name ? name.charAt(0).toLocaleUpperCase() + name.slice(1) : code;
+    } catch (e) { return code; }
+}
+
+/** A language pack in a language not in use: nothing kept, its files to delete - none
+ *  chosen at first (see loadTab), each one switched on by hand. */
+function normalizeLanguageGroup(g) {
+    return {key: g.appId, kind: 'languages', decided: true,
+            app: {titleId: g.titleId, appType: 'DLC', label: g.appName || g.appId,
+                  versionLabel: languageName(g.language)},
+            keep: [], remove: g.files.map(file => ({reason: 'LANGUAGE', file}))};
 }
 
 function groupFiles(g) {
@@ -496,14 +515,16 @@ function copyHeader(c, g, tab) {
     const reasonText = !recommended && c.reason ? REASONS[c.reason][1] : null;
     const keepBtn = recommended ? null : el('button', {type: 'button',
         className: 'btn btn-sm btn-outline-success',
-        textContent: g.kind === 'outdated' ? I18N.keepUpdateButton : I18N.keepThisCopyButton});
-    // An older update: kept on purpose (never deleted as old), not a duplicate settled.
-    if (keepBtn && g.kind === 'outdated') keepBtn.addEventListener('click', async () => {
+        textContent: g.kind === 'outdated' ? I18N.keepUpdateButton
+            : g.kind === 'languages' ? I18N.keepDlcButton : I18N.keepThisCopyButton});
+    // An older update or a language pack: kept on purpose (never listed to delete
+    // again), not a duplicate settled.
+    if (keepBtn && (g.kind === 'outdated' || g.kind === 'languages')) keepBtn.addEventListener('click', async () => {
         try {
             const r = await fetch(`/api/files/${c.file.id}/keep`, {method: 'POST', credentials: 'same-origin',
                 headers: {'Content-Type': 'application/json'}, body: JSON.stringify({keep: true})});
             if (!r.ok) throw new Error(r.statusText);
-            notice(I18N.keptUpdate.replace('{name}', c.file.filename));
+            notice((g.kind === 'languages' ? I18N.keptDlc : I18N.keptUpdate).replace('{name}', c.file.filename));
             tab.rows = null;
             loadStats();
             loadTab(true);
@@ -586,7 +607,7 @@ async function loadOptions() {
 
 const CHEAP_STATS = `{ stats { totalFiles totalSize unidentifiedFiles filesByVerificationStatus { status count } } }`;
 let stats = {};
-let groupStats = {duplicates: null, outdated: null, pending: null};
+let groupStats = {duplicates: null, outdated: null, languages: null, pending: null};
 
 /** The copies a group would drop: with a recommendation, everything but it; without one
  *  (a tie at the best verification rank, or nothing clean enough to auto-pick yet -
@@ -619,6 +640,7 @@ const TILES = {
     },
     duplicates: () => groupStats.duplicates && [groupStats.duplicates.files, I18N.freeTemplate.replace('{size}', formatBytes(groupStats.duplicates.size)), 'warning'],
     outdated: () => groupStats.outdated && [groupStats.outdated.files, I18N.freeTemplate.replace('{size}', formatBytes(groupStats.outdated.size)), 'warning'],
+    languages: () => groupStats.languages && [groupStats.languages.files, I18N.freeTemplate.replace('{size}', formatBytes(groupStats.languages.size)), 'warning'],
     pending: () => groupStats.pending != null && [groupStats.pending, I18N.tileProcessingDue, 'info'],
     compress: () => Packing.figures('compress'),
     combine: () => Packing.figures('combine'),
@@ -662,6 +684,13 @@ function loadStats() {
         groupStats.outdated = {files: all.length, size: all.reduce((n, r) => n + (r.file.size || 0), 0)};
         paintTiles();
     }).catch(() => {});
+    if (document.querySelector('.files-tile[data-tile="languages"]')) {
+        gql('{ unusedLanguagePacks { files { size } } }').then(d => {
+            const all = d.unusedLanguagePacks.flatMap(g => g.files);
+            groupStats.languages = {files: all.length, size: all.reduce((n, f) => n + (f.size || 0), 0)};
+            paintTiles();
+        }).catch(() => {});
+    }
     gql('{ pendingFiles { total } }').then(d => {
         groupStats.pending = d.pendingFiles.total;
         paintTiles();
@@ -766,6 +795,11 @@ async function fetchRows(tab) {
                 files { ...F } } } ${FILE_FIELDS}`);
             return d.duplicateFileGroups.map(normalizeDuplicateGroup);
         }
+        if (tab.field === 'languages') {
+            const d = await gql(`{ unusedLanguagePacks { titleId titleName appId appName language
+                files { ...F } } } ${FILE_FIELDS}`);
+            return d.unusedLanguagePacks.map(normalizeLanguageGroup);
+        }
         const d = await gql(`{ outdatedUpdateGroups { titleId titleName newestVersion
             keepFiles { ...F } remove { version file { ...F } } } } ${FILE_FIELDS}`);
         return d.outdatedUpdateGroups.map(normalizeOutdatedGroup);
@@ -809,7 +843,9 @@ async function loadTab(force) {
     lastLoaded = Date.now();
     try {
         tab.rows = await fetchRows(tab);
-        if (tab.kind === 'groups') tab.rows.forEach(g => { if (!g.decided) tab.skipped.add(g.key); });
+        // Undecided groups start switched off, and every language pack: deleting one
+        // is a choice made one by one.
+        if (tab.kind === 'groups') tab.rows.forEach(g => { if (!g.decided || g.kind === 'languages') tab.skipped.add(g.key); });
         notice('');
     } catch (e) {
         notice(e.message);
@@ -997,7 +1033,8 @@ function message(text) {
 }
 
 const EMPTY = {unidentified: I18N.emptyUnidentified, verification: I18N.emptyVerification,
-               duplicates: I18N.emptyDuplicates, outdated: I18N.emptyOutdated, pending: I18N.emptyPending};
+               duplicates: I18N.emptyDuplicates, outdated: I18N.emptyOutdated, languages: I18N.emptyLanguages,
+               pending: I18N.emptyPending};
 
 function renderBody() {
     const tab = TABS[current];

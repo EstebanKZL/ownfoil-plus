@@ -35,6 +35,7 @@ import backups
 import titles as titles_lib
 import uploads
 import media
+import dlc_languages
 import metrics
 import nav_counts
 import notifications
@@ -617,6 +618,7 @@ def settings_page():
         'settings.html',
         title='Settings',
         languages_from_titledb=languages,
+        dlc_language_codes=list(dlc_languages.LANGUAGES),
         discovery_enabled=_service_state(get_settings(), ('services', 'discovery', 'enabled')),
         discovery_port=DISCOVERY_PORT,
         admin_account_created=admin_account_created())
@@ -1558,6 +1560,11 @@ def set_library_watcher_settings_api():
 @access_required('admin')
 def set_library_management_settings_api():
     data = request.json
+    languages_changed = False
+    if isinstance(data, dict) and 'dlc_languages' in data:
+        data['dlc_languages'] = dlc_languages.normalize(data.get('dlc_languages'))
+        languages_changed = data['dlc_languages'] != dlc_languages.normalize(
+            get_settings()['library']['management'].get('dlc_languages'))
     templates = ((data or {}).get('organizer') or {}).get('templates')
     problems = template_errors(templates) if templates else []
     if problems:
@@ -1565,6 +1572,10 @@ def set_library_management_settings_api():
             {'path': f'organizer/templates/{key}', 'error': problem} for key, problem in problems]})
     set_library_management_settings(data)
     tasks_mod.enqueue_task('process_library')
+    if languages_changed:
+        # Which DLC are missing changed: every game's complete flag again.
+        dlc_languages.forget_cache()
+        tasks_mod.enqueue_task('update_titles')
     resp = {
         'success': True,
         'errors': []

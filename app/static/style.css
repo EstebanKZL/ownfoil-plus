@@ -795,6 +795,19 @@ a.stat-tile:hover {
 .status-badge--fav { --badge: var(--op-fav); --badge-rgb: var(--op-fav-rgb); }
 .status-badge--firmware { --badge: var(--op-firmware); --badge-rgb: var(--op-firmware-rgb); }
 .status-badge--info { --badge: var(--op-info); --badge-rgb: var(--op-info-rgb); }
+/* Settings > Library: the languages of language packs, in columns. */
+.dlc-languages {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+    gap: .15rem .75rem;
+}
+
+/* Listed but left out of the count (a language pack in a language not in use). */
+.status-badge--muted {
+    color: var(--op-text-muted);
+    background-color: color-mix(in srgb, var(--op-text-muted) 12%, transparent);
+    border-color: color-mix(in srgb, var(--op-text-muted) 30%, transparent);
+}
 
 /* Empty state: an invitation, not an apology. */
 .empty-state {
@@ -1536,10 +1549,15 @@ a.stat-tile:hover {
     margin-bottom: 1.25rem;
 }
 
-/* Eight tiles: two even rows of four once there is room. */
+/* Eight tiles: two even rows of four once there is room; nine (with the language
+   packs tile, when languages are chosen) in three rows of three. */
 @media (min-width: 992px) {
     .files-tiles {
         grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .files-tiles--nine {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 }
 
@@ -2164,6 +2182,11 @@ a.stat-tile:hover {
         gap: .5rem;
     }
 
+    /* Nine tiles in two columns: the last one takes the whole row. */
+    .files-tiles--nine .files-tile:last-child {
+        grid-column: 1 / -1;
+    }
+
     .files-tile {
         min-height: 0;
         column-gap: .55rem;
@@ -2498,6 +2521,50 @@ a.stat-tile:hover {
 .publisher-filter .form-control:focus {
     border-color: var(--op-nav);
     box-shadow: 0 0 0 .15rem rgba(var(--op-nav-rgb), .25);
+}
+
+/* The search box with its "choose the ones found" button, then the publishers as a
+   short scrolling checklist, then how many are chosen. */
+.publisher-filter__find {
+    display: flex;
+    gap: .4rem;
+}
+
+.publisher-filter__find .btn {
+    white-space: nowrap;
+}
+
+.publisher-filter__list {
+    max-height: 11rem;
+    overflow-y: auto;
+    margin-top: .5rem;
+    padding: .25rem .5rem;
+    border: 1px solid var(--op-border);
+    border-radius: .5rem;
+    scrollbar-width: thin;
+}
+
+.publisher-filter__list .form-check {
+    margin-bottom: .15rem;
+}
+
+.publisher-filter__count {
+    color: var(--op-text-muted);
+    font-size: .8em;
+}
+
+.publisher-filter__foot {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    margin-top: .35rem;
+    font-size: .8rem;
+    color: var(--op-text-muted);
+}
+
+.publisher-filter__foot:empty,
+.publisher-filter__foot:has(#publisherChosen:empty) {
+    display: none;
 }
 
 .game-hero__actions {

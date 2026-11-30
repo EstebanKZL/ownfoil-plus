@@ -819,12 +819,37 @@ function submitShopSettings() {
     });
 }
 
+/** Settings > Library: one box per language a language pack may be in, each named in
+ *  the page's own language (Intl.DisplayNames), the chosen ones ticked. */
+function renderDlcLanguages(chosen) {
+    const box = document.getElementById('dlcLanguagesInput');
+    if (!box) return;
+    const codes = (box.dataset.languages || '').split(',').filter(Boolean);
+    let names = null;
+    try { names = new Intl.DisplayNames([document.documentElement.lang || 'en'], {type: 'language'}); } catch (e) { /* older browser */ }
+    const label = code => {
+        const name = names ? names.of(code) : code;
+        return name ? name.charAt(0).toLocaleUpperCase() + name.slice(1) : code;
+    };
+    box.replaceChildren(...codes.map(code => {
+        const id = `dlcLanguage_${code}`;
+        const wrap = document.createElement('div');
+        wrap.className = 'form-check';
+        const input = Object.assign(document.createElement('input'),
+            {type: 'checkbox', className: 'form-check-input', id, value: code, checked: chosen.includes(code)});
+        const text = Object.assign(document.createElement('label'), {className: 'form-check-label', htmlFor: id, textContent: label(code)});
+        wrap.append(input, text);
+        return wrap;
+    }));
+}
+
 function submitLibraryManagementSettings() {
     // One Save for the whole Library section: the file watcher goes with it.
     submitWatcherSettings();
     $('#submitLibraryManagementSettingsBtn').prop('disabled', true);
     data = {
         switch2: getCheckboxStatus("switch2Check"),
+        dlc_languages: $('#dlcLanguagesInput input:checked').map((_, el) => el.value).get(),
         compression: {
             enabled: getCheckboxStatus("compressFilesCheck"),
             level: parseInt(getInputVal("compressionLevelInput")),
@@ -1432,6 +1457,7 @@ $(document).ready(function () {
         $("#windowsCompatibleCheck").prop("checked", librarySettings['management']['organizer']['windows_compatible']);
         $("#cleanNamesCheck").prop("checked", librarySettings['management']['organizer']['clean_names']);
         $("#switch2Check").prop("checked", Boolean(librarySettings['management']['switch2']));
+        renderDlcLanguages(librarySettings['management']['dlc_languages'] || []);
         $("#moveCompanionsCheck").prop("checked", librarySettings['management']['organizer']['move_companions'] !== false);
         $("#showBackgroundImageCheck").prop("checked",
             librarySettings['management']['organizer']['show_background_image'] !== false);

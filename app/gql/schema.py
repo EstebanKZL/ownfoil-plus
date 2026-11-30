@@ -13,11 +13,11 @@ from .resolvers import (
     resolve_app, resolve_apps, resolve_file, resolve_files, resolve_libraries,
     resolve_stats, resolve_task, resolve_tasks, resolve_title, resolve_titles,
     resolve_workers, resolve_duplicate_file_groups, resolve_task_history,
-    resolve_outdated_update_groups, resolve_pending_files,
+    resolve_outdated_update_groups, resolve_pending_files, resolve_unused_language_packs,
 )
 from .types import (
     App, AppConnection, DuplicateFileGroup, File, FileConnection, Library,
-    LibraryStats, OutdatedUpdateGroup, PendingFileList, Task, TaskHistoryEntry,
+    LanguagePackGroup, LibraryStats, OutdatedUpdateGroup, PendingFileList, Task, TaskHistoryEntry,
     TaskStatus, Title, TitleConnection, Worker,
 )
 
@@ -101,6 +101,9 @@ class Query:
         publisher: Annotated[Optional[str], _arg(
             "Only titles of this publisher (as the catalogue names it): the Library's "
             "publisher filter.")] = None,
+        publishers: Annotated[Optional[List[str]], _arg(
+            "Only titles of any of these publishers (as the catalogue names them): the "
+            "Library's publisher filter with several chosen. Combines with `publisher`.")] = None,
     ) -> TitleConnection:
         """A page of titles, from the catalogue and the library together. Requires
         shop access; returns an empty page otherwise."""
@@ -109,7 +112,8 @@ class Query:
             library_health=library_health, missing_app_type=missing_app_type,
             library_path=library_path,
             page=page, page_size=page_size, ctx=info.context, info=info, favorite=favorite,
-            console=console, library_id=library_id, publisher=publisher)
+            console=console, library_id=library_id, publisher=publisher,
+            publishers=publishers)
 
     @described_field
     def apps(
@@ -146,6 +150,9 @@ class Query:
         publisher: Annotated[Optional[str], _arg(
             "Only titles of this publisher (as the catalogue names it): the Library's "
             "publisher filter.")] = None,
+        publishers: Annotated[Optional[List[str]], _arg(
+            "Only titles of any of these publishers (as the catalogue names them): the "
+            "Library's publisher filter with several chosen. Combines with `publisher`.")] = None,
     ) -> AppConnection:
         """A page of apps: base games, updates and DLC, owned or merely known.
         Requires shop access; returns an empty page otherwise.
@@ -163,6 +170,7 @@ class Query:
             search=search, order_by=order_by, group_by_app_id=group_by_app_id,
             page=page, page_size=page_size, ctx=info.context, info=info, console=console,
             favorite=favorite, library_id=library_id, publisher=publisher,
+            publishers=publishers,
         )
 
     @described_field
@@ -234,6 +242,14 @@ class Query:
         files against every older owned version's files that are safe to remove.
         Admin only; empty for any other role."""
         return resolve_outdated_update_groups(ctx=info.context, info=info)
+
+    @described_field
+    def unused_language_packs(self, info: Info) -> List[LanguagePackGroup]:
+        """Owned DLC that are language packs (or voice-over / commentary packs) in a
+        language not chosen in Settings > Library, each with its files that may be
+        deleted. Admin only; empty for any other role, and while no language is
+        chosen."""
+        return resolve_unused_language_packs(ctx=info.context, info=info)
 
     @described_field
     def pending_files(

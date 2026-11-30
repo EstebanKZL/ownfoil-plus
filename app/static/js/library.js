@@ -26,8 +26,8 @@ let favoriteIds = new Set();     // the user's starred title ids (/api/favorites
 let activeConsole = ['switch', 'switch2'].includes(storageGet('libraryConsole')) ? storageGet('libraryConsole') : '';
 // The library folder the games are in (its id), with two or more folders; null: all.
 let activeFolder = null;
-// The publisher filter: one of LIBRARY_PUBLISHERS, or null.
-let activePublisher = null;
+// The publisher filter: the ones chosen of LIBRARY_PUBLISHERS (none: every publisher).
+let activePublishers = [];
 let totalItems = 0;
 let currentView = 'card'; // Default view is 'card'
 let fetchSeq = 0;    // guards against an older request answering after a newer one
@@ -83,10 +83,10 @@ function setSort(field, direction) {
 const CARDS_QUERY = `
     query Cards($page: Int!, $pageSize: Int!, $appType: [AppType!], $search: String,
                 $owned: Boolean, $upToDate: Boolean, $complete: Boolean, $orderBy: OrderBy,
-                $console: String, $favorite: Boolean, $libraryId: Int, $publisher: String) {
+                $console: String, $favorite: Boolean, $libraryId: Int, $publishers: [String!]) {
         apps(groupByAppId: true, orderBy: $orderBy, page: $page, pageSize: $pageSize,
              appType: $appType, search: $search, owned: $owned,
-             upToDate: $upToDate, complete: $complete, console: $console, favorite: $favorite, libraryId: $libraryId, publisher: $publisher) {
+             upToDate: $upToDate, complete: $complete, console: $console, favorite: $favorite, libraryId: $libraryId, publishers: $publishers) {
             total
             items {
                 appId
@@ -106,10 +106,10 @@ const CARDS_QUERY = `
 const ICONS_QUERY = `
     query Icons($page: Int!, $pageSize: Int!, $appType: [AppType!], $search: String,
                 $owned: Boolean, $upToDate: Boolean, $complete: Boolean, $orderBy: OrderBy,
-                $console: String, $favorite: Boolean, $libraryId: Int, $publisher: String) {
+                $console: String, $favorite: Boolean, $libraryId: Int, $publishers: [String!]) {
         apps(groupByAppId: true, orderBy: $orderBy, page: $page, pageSize: $pageSize,
              appType: $appType, search: $search, owned: $owned,
-             upToDate: $upToDate, complete: $complete, console: $console, favorite: $favorite, libraryId: $libraryId, publisher: $publisher) {
+             upToDate: $upToDate, complete: $complete, console: $console, favorite: $favorite, libraryId: $libraryId, publishers: $publishers) {
             total
             items {
                 appId
@@ -149,9 +149,9 @@ const ICONS_QUERY = `
 // itself considers a real update.
 const LIST_QUERY = `
     query TitlesList($page: Int!, $pageSize: Int!, $search: String, $owned: Boolean, $filter: TitleFilter,
-                     $orderBy: OrderBy, $favorite: Boolean, $console: String, $libraryId: Int, $publisher: String) {
+                     $orderBy: OrderBy, $favorite: Boolean, $console: String, $libraryId: Int, $publishers: [String!]) {
         titles(owned: $owned, search: $search, filter: $filter, orderBy: $orderBy, favorite: $favorite,
-               console: $console, libraryId: $libraryId, publisher: $publisher,
+               console: $console, libraryId: $libraryId, publishers: $publishers,
                page: $page, pageSize: $pageSize) {
             total
             items {
@@ -198,7 +198,7 @@ function queryVariables() {
         console: activeConsole || null,
         favorite: onlyFavorites || null,
         libraryId: activeFolder,
-        publisher: activePublisher,
+        publishers: activePublishers.length ? activePublishers : null,
     };
 }
 
@@ -223,7 +223,7 @@ function listQueryVariables() {
         favorite: onlyFavorites || null,
         console: activeConsole || null,
         libraryId: activeFolder,
-        publisher: activePublisher,
+        publishers: activePublishers.length ? activePublishers : null,
     };
 }
 
@@ -364,17 +364,17 @@ const CARD_PILLS = {
 // The console pills' counts (Both / Switch / Switch 2), with the view's own filters.
 const CARD_COUNTS_QUERY = `
     query CardCounts($appType: [AppType!], $search: String, $owned: Boolean, $upToDate: Boolean,
-                     $complete: Boolean, $favorite: Boolean, $libraryId: Int, $publisher: String) {
-        consoleAll: apps(groupByAppId: true, appType: $appType, search: $search, owned: $owned, upToDate: $upToDate, complete: $complete, favorite: $favorite, libraryId: $libraryId, publisher: $publisher, page: 1, pageSize: 1) { total }
-        consoleSwitch: apps(groupByAppId: true, appType: $appType, search: $search, owned: $owned, upToDate: $upToDate, complete: $complete, favorite: $favorite, libraryId: $libraryId, publisher: $publisher, console: "switch", page: 1, pageSize: 1) { total }
-        consoleSwitch2: apps(groupByAppId: true, appType: $appType, search: $search, owned: $owned, upToDate: $upToDate, complete: $complete, favorite: $favorite, libraryId: $libraryId, publisher: $publisher, console: "switch2", page: 1, pageSize: 1) { total }
+                     $complete: Boolean, $favorite: Boolean, $libraryId: Int, $publishers: [String!]) {
+        consoleAll: apps(groupByAppId: true, appType: $appType, search: $search, owned: $owned, upToDate: $upToDate, complete: $complete, favorite: $favorite, libraryId: $libraryId, publishers: $publishers, page: 1, pageSize: 1) { total }
+        consoleSwitch: apps(groupByAppId: true, appType: $appType, search: $search, owned: $owned, upToDate: $upToDate, complete: $complete, favorite: $favorite, libraryId: $libraryId, publishers: $publishers, console: "switch", page: 1, pageSize: 1) { total }
+        consoleSwitch2: apps(groupByAppId: true, appType: $appType, search: $search, owned: $owned, upToDate: $upToDate, complete: $complete, favorite: $favorite, libraryId: $libraryId, publishers: $publishers, console: "switch2", page: 1, pageSize: 1) { total }
     }`;
 
 const LIST_COUNTS_QUERY = `
-    query ListCounts($search: String, $owned: Boolean, $filter: TitleFilter, $favorite: Boolean, $libraryId: Int, $publisher: String) {
-        consoleAll: titles(owned: $owned, search: $search, filter: $filter, favorite: $favorite, libraryId: $libraryId, publisher: $publisher, page: 1, pageSize: 1) { total }
-        consoleSwitch: titles(owned: $owned, search: $search, filter: $filter, favorite: $favorite, libraryId: $libraryId, publisher: $publisher, console: "switch", page: 1, pageSize: 1) { total }
-        consoleSwitch2: titles(owned: $owned, search: $search, filter: $filter, favorite: $favorite, libraryId: $libraryId, publisher: $publisher, console: "switch2", page: 1, pageSize: 1) { total }
+    query ListCounts($search: String, $owned: Boolean, $filter: TitleFilter, $favorite: Boolean, $libraryId: Int, $publishers: [String!]) {
+        consoleAll: titles(owned: $owned, search: $search, filter: $filter, favorite: $favorite, libraryId: $libraryId, publishers: $publishers, page: 1, pageSize: 1) { total }
+        consoleSwitch: titles(owned: $owned, search: $search, filter: $filter, favorite: $favorite, libraryId: $libraryId, publishers: $publishers, console: "switch", page: 1, pageSize: 1) { total }
+        consoleSwitch2: titles(owned: $owned, search: $search, filter: $filter, favorite: $favorite, libraryId: $libraryId, publishers: $publishers, console: "switch2", page: 1, pageSize: 1) { total }
     }`;
 
 let pillSeq = 0;      // like fetchSeq: an older count request never overwrites a newer one
@@ -386,11 +386,11 @@ async function loadPillCounts() {
     let vars;
     if (list) {
         const l = listQueryVariables();
-        vars = {search: l.search, owned: l.owned, filter: l.filter, favorite: l.favorite, libraryId: l.libraryId, publisher: l.publisher};
+        vars = {search: l.search, owned: l.owned, filter: l.filter, favorite: l.favorite, libraryId: l.libraryId, publishers: l.publishers};
     } else {
         const g = queryVariables();
         vars = {appType: g.appType, search: g.search, owned: g.owned, upToDate: g.upToDate,
-                complete: g.complete, favorite: g.favorite, libraryId: g.libraryId, publisher: g.publisher};
+                complete: g.complete, favorite: g.favorite, libraryId: g.libraryId, publishers: g.publishers};
     }
     let data;
     try {
@@ -1209,10 +1209,9 @@ function loadFiltersFromStorage() {
     // The folder remembered, while it is still one of the library's.
     const savedFolder = parseInt(storageGet('libraryFolder'), 10);
     $(LIBRARY_FOLDERS.some(f => f.id === savedFolder) ? `#folder${savedFolder}` : '#folderAll').prop('checked', true);
-    // The publisher: ?publisher= (a game page's publisher link) or the one remembered.
+    // The publishers: ?publisher= (a game page's publisher link) or the ones remembered.
     const urlPublisher = new URLSearchParams(location.search).get('publisher');
-    const savedPublisher = urlPublisher !== null ? urlPublisher : storageGet('libraryPublisher');
-    $('#publisherFilter').val(LIBRARY_PUBLISHERS.includes(savedPublisher) ? savedPublisher : '');
+    setChosenPublishers(urlPublisher !== null ? [urlPublisher] : savedPublishers());
     if (filters && typeof filters === 'object') {
 
         $('#ownershipOwned').prop('checked', filters.ownership === 'Owned');
@@ -1259,9 +1258,12 @@ function updateFilter() {
     const folder = parseInt($('.folder-toggle:checked').val(), 10);
     activeFolder = LIBRARY_FOLDERS.some(f => f.id === folder) ? folder : null;
     if (activeFolder !== null) storageSet('libraryFolder', String(activeFolder)); else storageRemove('libraryFolder');
-    const publisher = ($('#publisherFilter').val() || '').trim();
-    activePublisher = LIBRARY_PUBLISHERS.includes(publisher) ? publisher : null;
-    if (activePublisher !== null) storageSet('libraryPublisher', activePublisher); else storageRemove('libraryPublisher');
+    activePublishers = $('.publisher-toggle:checked').map((_, el) => el.value).get()
+        .filter(name => LIBRARY_PUBLISHERS.includes(name));
+    storageRemove('libraryPublisher');   // the one-publisher key of older versions
+    if (activePublishers.length) storageSet('libraryPublishers', JSON.stringify(activePublishers));
+    else storageRemove('libraryPublishers');
+    paintPublisherCount();
     if ($('#completionComplete').is(":checked")) {
         activeCompletionFilter = 'Complete';
     } else if ($('#completionMissingDlc').is(":checked")) {
@@ -1293,7 +1295,8 @@ function clearAllFilters() {
     storageRemove('libraryFavorites');
     $('#favoriteAll').prop('checked', true);
     $('#folderAll').prop('checked', true);
-    $('#publisherFilter').val('');
+    setChosenPublishers([]);
+    $('#publisherSearch').val('').trigger('input');
     $('#textFilter').val('');
     updateFilter();
     saveFiltersToStorage();
@@ -1312,10 +1315,47 @@ function onFilterChange() {
     resetToFirstPage();
 }
 
+/** The publishers remembered in this browser (and the single one older versions kept). */
+function savedPublishers() {
+    try {
+        const list = JSON.parse(storageGet('libraryPublishers') || '[]');
+        if (Array.isArray(list) && list.length) return list;
+    } catch (e) { /* not JSON */ }
+    const single = storageGet('libraryPublisher');
+    return single ? [single] : [];
+}
+
+/** Tick exactly these publishers (the ones the library has). */
+function setChosenPublishers(names) {
+    const chosen = new Set((names || []).filter(name => LIBRARY_PUBLISHERS.includes(name)));
+    $('.publisher-toggle').each((_, el) => { el.checked = chosen.has(el.value); });
+    paintPublisherCount();
+}
+
+/** "2 chosen" beside the publisher group's buttons, or nothing. */
+function paintPublisherCount() {
+    const n = $('.publisher-toggle:checked').length;
+    $('#publisherChosen').text(n ? I18N.publishersChosen.replace('{n}', n) : '');
+    $('#publisherNone').prop('hidden', !n);
+}
+
+/** Show only the publishers whose name holds the text typed (any case or accent). */
+function filterPublisherList(text) {
+    const plain = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const wanted = plain(text).trim();
+    let shown = 0;
+    $('#publisherList .publisher-item').each((_, item) => {
+        const match = !wanted || plain(item.dataset.name).includes(wanted);
+        item.hidden = !match;
+        if (match) shown++;
+    });
+    $('#publisherPickFound').prop('disabled', !wanted || !shown);
+}
+
 /** The Filters button's dot: some filter that applies to the current view is set. */
 function updateFiltersDot() {
     const active = !!(activeOwnershipFilter || activeUpdateFilter || activeCompletionFilter || onlyFavorites
-                      || activeFolder !== null || activePublisher !== null);
+                      || activeFolder !== null || activePublishers.length > 0);
     $('#filtersActiveDot').prop('hidden', !active);
     // The button itself in the accent while a filter is set (no dot any more).
     $('#filtersMenuBtn').toggleClass('is-active', active);
@@ -1382,12 +1422,15 @@ $(document).ready(function () {
     });
 
     $('.ownership-toggle, .update-toggle, .completion-toggle, .favorite-toggle, .folder-toggle').change(onFilterChange);
-    // The publisher applies once it names one of the list (picked, or typed whole), and
-    // is dropped when the box is emptied.
-    $('#publisherFilter').on('change search', function () {
-        const value = this.value.trim();
-        if (!value || LIBRARY_PUBLISHERS.includes(value)) onFilterChange();
+    // Publishers: each box applies at once; the search box narrows the list, and
+    // "Choose the ones found" ticks every publisher it shows.
+    $(document).on('change', '.publisher-toggle', onFilterChange);
+    $('#publisherSearch').on('input search', function () { filterPublisherList(this.value); });
+    $('#publisherPickFound').on('click', () => {
+        $('#publisherList .publisher-item:not([hidden]) .publisher-toggle').prop('checked', true);
+        onFilterChange();
     });
+    $('#publisherNone').on('click', () => { setChosenPublishers([]); onFilterChange(); });
 
     // Listen to input changes in the text filter input
     $("#textFilter").on("input", function () {

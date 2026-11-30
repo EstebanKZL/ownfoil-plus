@@ -26,6 +26,10 @@
                 ('duplicates', t('files.tab_tile_duplicates'), 'bi-copy'),
                 ('outdated', t('files.tile_outdated'), 'bi-clock-history'),
                 ('pending', t('files.tile_pending'), 'bi-hourglass-split')] %}
+{# Language packs you don't use: only once Settings > Library has languages chosen. #}
+{% if management.dlc_languages %}
+{% set tiles = tiles[:7] + [('languages', t('files.tile_languages'), 'bi-translate')] + tiles[7:] %}
+{% endif %}
 
 {% block panel %}
 <div class="settings-container container-fluid mt-3 files-page">
@@ -42,7 +46,7 @@
         </div>
     </header>
 
-    <nav class="files-tiles" id="filesTiles">
+    <nav class="files-tiles{% if tiles | length == 9 %} files-tiles--nine{% endif %}" id="filesTiles">
         {% for key, label, icon in tiles %}
         <a class="stat-tile files-tile" href="#{{ key }}" data-tile="{{ key }}">
             <span class="files-tile-dot d-none"></span>
@@ -86,6 +90,14 @@
             {{ toggle('deleteOlderUpdatesCheck', t('files.label_automatic_deletion'), management.delete_older_updates) }}
         </div>
     </div>
+    {% if management.dlc_languages %}
+    <div class="files-status" data-tab="languages">
+        <p>{{ t('files.desc_languages') }}</p>
+        <div class="files-settings">
+            {{ setting('dlcLanguagesInput', t('files.label_languages'), management.dlc_languages | join(', ') | upper, 'success') }}
+        </div>
+    </div>
+    {% endif %}
     <div class="files-status" data-tab="pending">
         <p>{{ t('files.desc_pending') }}</p>
         <div class="files-settings">
@@ -251,6 +263,9 @@
         keepThisCopyButton: {{ t('files.keep_this_copy_button') | tojson }},
         keepUpdateButton: {{ t('files.keep_update_button') | tojson }},
         keptUpdate: {{ t('files.kept_update') | tojson }},
+        keepDlcButton: {{ t('files.keep_dlc_button') | tojson }},
+        keptDlc: {{ t('files.kept_dlc') | tojson }},
+        reasonOtherLanguage: {{ t('files.reason_other_language') | tojson }},
         keepThisCopyConfirmTemplate: {{ t('files.keep_this_copy_confirm_template') | tojson }},
         copyDeleteButton: {{ t('files.copy_delete_button') | tojson }},
         toggleUndecidedTitle: {{ t('files.toggle_undecided_title') | tojson }},
@@ -312,6 +327,7 @@
         emptyVerification: {{ t('files.empty_verification') | tojson }},
         emptyDuplicates: {{ t('files.empty_duplicates') | tojson }},
         emptyOutdated: {{ t('files.empty_outdated') | tojson }},
+        emptyLanguages: {{ t('files.empty_languages') | tojson }},
         emptyPending: {{ t('files.empty_pending') | tojson }},
         pendingFilesCount: {{ t('files.pending_files_count') | tojson }},
         pendingStageIdentify: {{ t('files.pending_stage_identify') | tojson }},

@@ -131,8 +131,20 @@ def _verify_roundtrip(source, out, progress):
             f'{len(corrupted)} corrupted, {len(missing)} missing, {len(unexpected)} unexpected NCA(s)')
 
 
-def compress_to(source, out_dir, opts, progress=None):
-    """Compress source into out_dir, verify it, and return the compressed file path."""
+def solid_threads(opts, running=1):
+    """Threads for a solid compression. Set in Settings: that many. Automatic (0): the
+    machine's threads shared among the compressions running at once, never fewer than
+    3 - one game compressed alone used to get 3 threads however many the machine has."""
+    threads = int(opts.get('threads', 0) or 0)
+    if threads > 0:
+        return threads
+    return max(3, (cpu_count() or 3) // max(1, int(running or 1)))
+
+
+def compress_to(source, out_dir, opts, progress=None, running=1):
+    """Compress source into out_dir, verify it, and return the compressed file path.
+    `running`: how many compressions run at once, this one included (automatic
+    threads are shared among them)."""
     _ensure_keys()
     source = Path(source).resolve()
     out_dir = Path(out_dir)
@@ -144,8 +156,8 @@ def compress_to(source, out_dir, opts, progress=None):
 
     def _solid(sri):
         report, key = sri if sri else ({}, 0)
-        solid_threads = threads if threads > 0 else 3
-        return nsz.solidCompress(source, level, True, False, long_mode, out_dir, solid_threads, report, key, None)
+        return nsz.solidCompress(source, level, True, False, long_mode, out_dir,
+                                 solid_threads(opts, running), report, key, None)
 
     def _block(sri):
         report, key = sri if sri else ({}, 0)
@@ -153,7 +165,12 @@ def compress_to(source, out_dir, opts, progress=None):
         block_threads = threads if threads > 0 else cpu_count()
         return nsz.blockCompress(source, level, True, False, long_mode, bs, out_dir, block_threads, report, key)
 
-    out = Path(_with_progress(_block if use_block else _solid, progress, 0, COMPRESS_SPAN))
+    expected = out_dir / compressed_path(source).name
+    try:
+        out = Path(_with_progress(_block if use_block else _solid, progress, 0, COMPRESS_SPAN))
+    except BaseException:
+        expected.unlink(missing_ok=True)  # a disk that filled up leaves a partial file
+        raise
     if not out.is_file():
         raise RuntimeError(f'Compression produced no output for {source.name}')
 

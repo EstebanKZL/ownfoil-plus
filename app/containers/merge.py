@@ -141,10 +141,7 @@ def combine(parts, out_path, updates=(), progress=None, verify=True):
     files = plan(parts, drop)
     if not any(n.lower().endswith(('.nca', '.ncz')) for n, *_ in files):
         raise ValueError('Nothing to combine: the parts hold no NCA.')
-    free = shutil.disk_usage(os.path.dirname(os.path.abspath(out_path))).free
-    need = sum(size for *_, size in files)
-    if free < need + 64 * 1024 * 1024:
-        raise OSError(f'Not enough free space to combine ({need} bytes needed).')
+    _ensure_room(out_path, sum(size for *_, size in files))
     # Written at its final name (nsz reads a container by its extension); the caller marks
     # the path as in progress so scans and the watcher leave it alone until it's checked.
     if os.path.exists(out_path):
@@ -176,6 +173,15 @@ def check(parts, out_path, drop=(), progress=None):
         raise ValueError(f'The combined file does not match its parts ({len(bad)} NCA(s) differ or are missing).')
     if progress:
         progress(1.0)
+
+
+def _ensure_room(out_path, need):
+    """Refuse before writing a byte when the disk under `out_path` hasn't `need` bytes
+    (plus a margin) free, saying how much is free and needed."""
+    free = shutil.disk_usage(os.path.dirname(os.path.abspath(str(out_path)))).free
+    if free < need + 64 * 1024 * 1024:
+        from utils import disk_full_error
+        raise disk_full_error(out_path, need)
 
 
 # --- Splitting a combined file back into its parts -----------------------------------
@@ -232,6 +238,7 @@ def split(path, outputs, contents=None, verify=True, progress=None):
     if len(contents) < 2:
         raise ValueError(f'{os.path.basename(str(path))} holds a single content: nothing to split.')
     plan = split_plan(path, contents)
+    _ensure_room(next(iter(outputs.values())), sum(size for _c, files in plan for *_, size in files))
     written = []
     try:
         for i, (content, files) in enumerate(plan):

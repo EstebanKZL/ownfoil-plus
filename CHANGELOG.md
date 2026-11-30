@@ -4,6 +4,39 @@ All notable changes to Ownfoil-Plus are documented here, version by version. Thi
 only covers this fork's own changes on top of [Ownfoil](https://github.com/a1ex4/ownfoil) -
 see the upstream project for its own history.
 
+## [6.2.5.64]
+
+- **Language packs in languages nobody here uses no longer count as missing.** Some
+  games sell each extra language as a DLC of its own - a language pack, a voice-over or
+  audio pack, the commentary of a football game in another language - and a game with
+  nine of them could never be complete for someone who plays in one. Settings > Library
+  > Languages of language packs and commentary chooses the languages in use; a DLC whose
+  catalogue name plainly reads as such a pack in another language is then left out of
+  the missing DLC everywhere they are counted (the complete flag and its filter, a card's
+  "DLC 3/3", the missing-DLC tile, the game page, where it shows "Other language"). The
+  catalogue has no field for this, so the name decides (`dlc_languages.py`): it must say
+  it is a pack, in English or another catalogue language, and name exactly one language -
+  "International Voice Pack", a bundle "and Language Pack" or a pack naming two languages
+  stay ordinary DLC. Nothing changes until a language is chosen.
+- **Files > Language packs you don't use.** With languages chosen, a new view lists the
+  owned language packs in the others, to free their room: none is selected at first
+  (each one is switched on by hand), *Keep this DLC* keeps one for good (the same mark as
+  keeping an older update), and a file holding several contents is never listed.
+- **The Library's publisher filter takes several publishers.** The box became a search
+  over a checklist of the library's publishers: tick as many as wanted, or type part of a
+  name and *Choose the ones found* ticks every match at once. A game page's publisher link
+  still opens the Library on that one publisher; GraphQL's `titles`/`apps` take
+  `publishers: [String!]` beside `publisher`.
+- **One game compressed alone uses the machine's threads.** A solid compression on
+  automatic threads always took 3, so compressing a single game left most of the CPU
+  idle; the threads are now shared among the compressions running at once (never fewer
+  than 3 each). A thread count set in Settings is still used as it is.
+- **A disk that fills up says so.** A compression, decompression, Combine or Split that
+  ran out of room failed with whatever the writer raised ("[Errno 28]" or a Windows
+  error deep in a stack); it now fails with "Not enough free space to write <file> in
+  <folder>: <n> free (about <m> needed)", and a compression that stops halfway leaves no
+  partial file. Split now checks the room before writing a byte, as Combine already did.
+
 ## [6.2.5.63]
 
 - **The server no longer restart-loops on a task queue with failed work under finished
