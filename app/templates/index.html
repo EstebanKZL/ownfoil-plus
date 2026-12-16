@@ -95,15 +95,30 @@
                         </div>
                     </fieldset>
                     {% if library_folders %}
-                    {# Two or more library folders: which one the games are in. #}
+                    {# Two or more library folders: which ones the games are in (any of them). #}
                     <fieldset class="filter-group">
                         <legend class="filter-group__label"><i class="bi bi-folder2" aria-hidden="true"></i> {{ t('library.filter_group_folder') }}</legend>
                         <div class="filter-chips" role="group" aria-label="{{ t('library.filter_group_folder') }}">
-                            <input type="radio" class="btn-check folder-toggle" name="folderFilter" id="folderAll" value="" autocomplete="off" checked>
+                            <input type="checkbox" class="btn-check" id="folderAll" autocomplete="off" checked>
                             <label class="filter-chip" for="folderAll">{{ t('library.filter_all') }}</label>
                             {% for folder in library_folders %}
-                            <input type="radio" class="btn-check folder-toggle" name="folderFilter" id="folder{{ folder.id }}" value="{{ folder.id }}" autocomplete="off">
+                            <input type="checkbox" class="btn-check folder-toggle" id="folder{{ folder.id }}" value="{{ folder.id }}" autocomplete="off">
                             <label class="filter-chip" for="folder{{ folder.id }}">{{ folder.name }}</label>
+                            {% endfor %}
+                        </div>
+                    </fieldset>
+                    {% endif %}
+                    {% if can_view_admin and show_verification %}
+                    {# File check: the games with a file the checks found valid, modified,
+                       damaged or not yet checked (several at once: any of them). #}
+                    <fieldset class="filter-group">
+                        <legend class="filter-group__label"><i class="bi bi-shield-check" aria-hidden="true"></i> {{ t('library.filter_group_file_check') }}</legend>
+                        <div class="filter-chips" role="group" aria-label="{{ t('library.filter_group_file_check') }}">
+                            <input type="checkbox" class="btn-check" id="fileCheckAll" autocomplete="off" checked>
+                            <label class="filter-chip" for="fileCheckAll">{{ t('library.filter_all') }}</label>
+                            {% for value, id, key in [('VALID', 'Valid', 'library.file_check_valid'), ('MODIFIED', 'Modified', 'library.file_check_modified'), ('DAMAGED', 'Damaged', 'library.file_check_damaged'), ('UNCHECKED', 'Unchecked', 'library.file_check_unchecked')] %}
+                            <input type="checkbox" class="btn-check file-check-toggle" id="fileCheck{{ id }}" value="{{ value }}" autocomplete="off">
+                            <label class="filter-chip" for="fileCheck{{ id }}">{{ t(key) }}</label>
                             {% endfor %}
                         </div>
                     </fieldset>

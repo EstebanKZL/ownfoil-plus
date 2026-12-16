@@ -17,7 +17,7 @@ const GAME_QUERY = `
             apps(owned: true) {
                 appId appType appVersion displayVersion releaseDate
                 downloadableFile { id size verificationStatus format contents }
-                files { id filename size extension }
+                files { id filename filepath size extension }
             }
             updateApps: apps(appType: [UPDATE]) {
                 appId appVersion displayVersion releaseDate owned
@@ -607,6 +607,7 @@ function gameFiles(t) {
             seen.add(f.id);
             rows.push({
                 id: f.id, size: f.size, verificationStatus: verification[f.id],
+                path: f.filepath || null,   // only whoever reads the admin pages gets it
                 name: f.filename || label(a), icon: icons[a.appType] || 'bi-file-earmark-zip',
                 tone: (a.appType || '').toLowerCase(),
                 sub: [(parts[f.id] || []).length > 1 ? parts[f.id].join(', ') : `${typeName(a)} v${a.appVersion}`,
@@ -685,6 +686,7 @@ function openFiles(files) {
         if (f.size) tail.append($('<span class="game-row__size">').text(formatBytes(f.size)));
         const ver = verificationBadge(f.verificationStatus);
         if (ver) tail.append(ver);
+        if (f.path) tail.append(copyPathButton(f.path));
         tail.append($('<a class="btn btn-sm icon-btn p-0" download>')
             .attr({href: `/api/library/download/${f.id}`, title: I18N.downloadTooltip,
                    'aria-label': I18N.downloadAria.replace('{name}', f.name)})
@@ -709,16 +711,32 @@ function downloadAll(fileIds) {
     }, i * 800));
 }
 
-async function copyTitleId(titleId) {
+/** A file's full path on the server, copied with one click (where it is on the disk,
+ *  to find it or to type it into another program). */
+function copyPathButton(path) {
+    return $('<button type="button" class="btn btn-sm icon-btn p-0">')
+        .attr({title: `${I18N.copyPath}: ${path}`, 'aria-label': I18N.copyPath})
+        .append('<i class="bi bi-folder2-open" aria-hidden="true"></i>')
+        .on('click', async () => {
+            await copyText(path);
+            showToast(I18N.pathCopied);
+        });
+}
+
+async function copyText(text) {
     try {
-        await navigator.clipboard.writeText(titleId);
+        await navigator.clipboard.writeText(text);
     } catch (e) {
         // Plain-http LAN addresses have no Clipboard API: fall back to a selection.
-        const area = $('<textarea class="visually-hidden">').val(titleId).appendTo('body');
+        const area = $('<textarea class="visually-hidden">').val(text).appendTo('body');
         area.get(0).select();
         try { document.execCommand('copy'); } catch (err) { /* nothing more to try */ }
         area.remove();
     }
+}
+
+async function copyTitleId(titleId) {
+    await copyText(titleId);
     showToast(I18N.copied.replace('{id}', titleId));
 }
 

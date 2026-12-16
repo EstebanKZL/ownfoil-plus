@@ -464,10 +464,11 @@ def test_two_or_more_folders_give_a_folder_filter_and_sort(client, shop_app):
         db.session.add(Libraries(path=os.path.join(parent, 'second-games')))
         db.session.commit()
     html = client.get("/").get_data(as_text=True)
-    assert 'name="folderFilter"' in html and '<option value="FOLDER">' in html
+    assert 'class="btn-check folder-toggle"' in html and '<option value="FOLDER">' in html
     assert 'second-games' in html and parent not in html.split('LIBRARY_FOLDERS')[1][:400]
     js = _library_js()
-    assert "libraryId: activeFolder," in js and "$libraryId: Int" in js
+    assert "libraryIds: activeFolders.length ? activeFolders : null," in js
+    assert "$libraryIds: [Int!]" in js
 
 
 def test_titles_and_apps_filter_by_folder(client, shop_app):

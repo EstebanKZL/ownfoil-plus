@@ -877,7 +877,9 @@ def resolve_titles(*, owned: Optional[bool], filter: Optional[TitleFilter],
                     favorite: Optional[bool] = None, console: Optional[str] = None,
                     library_id: Optional[int] = None,
                     publisher: Optional[str] = None,
-                    publishers: Optional[List[str]] = None) -> TitleConnection:
+                    publishers: Optional[List[str]] = None,
+                    library_ids: Optional[List[int]] = None,
+                    file_checks: Optional[List[str]] = None) -> TitleConnection:
     if not ctx.can_shop:
         return TitleConnection(total=0, items=[])
     page = max(1, page)
@@ -979,9 +981,7 @@ def resolve_titles(*, owned: Optional[bool], filter: Optional[TitleFilter],
         where.append("COALESCE(ot.title_id, td.id) LIKE '04%'")
     elif console == 'switch':
         where.append("COALESCE(ot.title_id, td.id) NOT LIKE '04%'")
-    if library_id is not None:
-        where.append(_IN_FOLDER.format(title="ot.id"))
-        params["folder_id"] = int(library_id)
+    _folder_and_check_clauses(ctx, "ot.id", library_id, library_ids, file_checks, where, params)
     names = [p for p in ([publisher] if publisher else []) + list(publishers or []) if p][:200]
     if names:
         # One publisher or several (the Library's filter): any of them.
@@ -1044,7 +1044,9 @@ def resolve_apps(*, owned: Optional[bool], app_type: Optional[List[AppType]],
                   only_pk: Optional[str] = None, console: Optional[str] = None, library_id: Optional[int] = None,
                   favorite: Optional[bool] = None,
                   publisher: Optional[str] = None,
-                  publishers: Optional[List[str]] = None) -> AppConnection:
+                  publishers: Optional[List[str]] = None,
+                  library_ids: Optional[List[int]] = None,
+                  file_checks: Optional[List[str]] = None) -> AppConnection:
     if not ctx.can_shop:
         return AppConnection(total=0, items=[])
     page = max(1, page)
@@ -1117,9 +1119,7 @@ def resolve_apps(*, owned: Optional[bool], app_type: Optional[List[AppType]],
         where.append("a.app_id LIKE '04%'")
     elif console == 'switch':
         where.append("a.app_id NOT LIKE '04%'")
-    if library_id is not None:
-        where.append(_IN_FOLDER.format(title="a.title_id"))
-        params["folder_id"] = int(library_id)
+    _folder_and_check_clauses(ctx, "a.title_id", library_id, library_ids, file_checks, where, params)
     names = [p for p in ([publisher] if publisher else []) + list(publishers or []) if p][:200]
     if names:
         # One publisher or several (the Library's filter): any of them.
@@ -1538,10 +1538,53 @@ def _files_in_pipeline() -> set:
     return held
 
 
-# A title with an owned file in one library folder (the Library's folder filter).
+# A title with an owned file in one of these library folders (the Library's folder
+# filter, one folder or several).
 _IN_FOLDER = ("EXISTS (SELECT 1 FROM apps fap JOIN app_files faf ON faf.app_id = fap.id "
               "JOIN files ffl ON ffl.id = faf.file_id WHERE fap.title_id = {title} "
-              "AND ffl.library_id = :folder_id)")
+              "AND ffl.library_id IN ({folders}))")
+
+# The Library's File check filter: containers.verification's statuses in four groups,
+# written on the verdict columns (first rule wins there, so the groups never overlap).
+# VALID holds VALID and SIGNATURE_OK, MODIFIED holds MODIFIED and REPACK, DAMAGED holds
+# CORRUPT and SIGNATURE_FAILED, UNCHECKED is a file no check has given a verdict yet.
+FILE_CHECK_CONDITIONS = {
+    'VALID': "(ckf.signature_valid = 1 AND (ckf.hash_valid IS NULL OR ckf.hash_valid = 1))",
+    'MODIFIED': "((ckf.hash_valid = 0 AND ckf.hash_modified = 1) "
+                "OR (ckf.signature_valid = 0 AND ckf.hash_valid = 1))",
+    'DAMAGED': "((ckf.hash_valid = 0 AND (ckf.hash_modified IS NULL OR ckf.hash_modified = 0)) "
+               "OR (ckf.signature_valid = 0 AND ckf.hash_valid IS NULL))",
+    'UNCHECKED': "(ckf.signature_valid IS NULL AND (ckf.hash_valid IS NULL OR ckf.hash_valid = 1))",
+}
+_HAS_CHECKED_FILE = ("EXISTS (SELECT 1 FROM apps cap JOIN app_files caf ON caf.app_id = cap.id "
+                     "JOIN files ckf ON ckf.id = caf.file_id WHERE cap.title_id = {title} "
+                     "AND ({conditions}))")
+
+
+def _folder_and_check_clauses(ctx, title, library_id, library_ids, file_checks, where, params):
+    """The Library's folder filter (one folder or several: any of them) and its File
+    check filter (a game with a file in any of the chosen groups). The File check is
+    for whoever reads the admin pages - the files' verdicts are theirs to see - and is
+    left out for anyone else, as an unknown group is."""
+    folders = []
+    for value in ([library_id] if library_id is not None else []) + list(library_ids or []):
+        try:
+            folder = int(value)
+        except (TypeError, ValueError):
+            continue
+        if folder not in folders:
+            folders.append(folder)
+    folders = folders[:100]
+    if folders:
+        marks = ",".join(f":folder_{i}" for i in range(len(folders)))
+        where.append(_IN_FOLDER.format(title=title, folders=marks))
+        params.update({f"folder_{i}": folder for i, folder in enumerate(folders)})
+    if not file_checks or not sees_admin(ctx):
+        return
+    conditions = [FILE_CHECK_CONDITIONS[c] for c in dict.fromkeys(str(c).upper() for c in file_checks)
+                  if c in FILE_CHECK_CONDITIONS]
+    if conditions:
+        where.append(_HAS_CHECKED_FILE.format(title=title, conditions=" OR ".join(conditions)))
 
 
 def resolve_pending_files(*, ctx: GraphQLContext, info, limit: int = 500) -> "PendingFileList":
