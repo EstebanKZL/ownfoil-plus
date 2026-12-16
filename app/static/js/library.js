@@ -24,8 +24,12 @@ let onlyFavorites = storageGet('libraryFavorites') === '1';
 let favoriteIds = new Set();     // the user's starred title ids (/api/favorites)
 // The console the cards show: '' both, 'switch', 'switch2' (remembered per browser).
 let activeConsole = ['switch', 'switch2'].includes(storageGet('libraryConsole')) ? storageGet('libraryConsole') : '';
-// The library folder the games are in (its id), with two or more folders; null: all.
-let activeFolder = null;
+// The library folders the games are in (their ids), with two or more folders; none: all.
+let activeFolders = [];
+// File check (admins and collaborators, with the verification marks on): the groups
+// chosen of VALID, MODIFIED, DAMAGED, UNCHECKED; none: every game.
+const FILE_CHECKS = ['VALID', 'MODIFIED', 'DAMAGED', 'UNCHECKED'];
+let activeFileChecks = [];
 // The publisher filter: the ones chosen of LIBRARY_PUBLISHERS (none: every publisher).
 let activePublishers = [];
 let totalItems = 0;
@@ -83,10 +87,10 @@ function setSort(field, direction) {
 const CARDS_QUERY = `
     query Cards($page: Int!, $pageSize: Int!, $appType: [AppType!], $search: String,
                 $owned: Boolean, $upToDate: Boolean, $complete: Boolean, $orderBy: OrderBy,
-                $console: String, $favorite: Boolean, $libraryId: Int, $publishers: [String!]) {
+                $console: String, $favorite: Boolean, $libraryIds: [Int!], $fileChecks: [String!], $publishers: [String!]) {
         apps(groupByAppId: true, orderBy: $orderBy, page: $page, pageSize: $pageSize,
              appType: $appType, search: $search, owned: $owned,
-             upToDate: $upToDate, complete: $complete, console: $console, favorite: $favorite, libraryId: $libraryId, publishers: $publishers) {
+             upToDate: $upToDate, complete: $complete, console: $console, favorite: $favorite, libraryIds: $libraryIds, fileChecks: $fileChecks, publishers: $publishers) {
             total
             items {
                 appId
@@ -106,10 +110,10 @@ const CARDS_QUERY = `
 const ICONS_QUERY = `
     query Icons($page: Int!, $pageSize: Int!, $appType: [AppType!], $search: String,
                 $owned: Boolean, $upToDate: Boolean, $complete: Boolean, $orderBy: OrderBy,
-                $console: String, $favorite: Boolean, $libraryId: Int, $publishers: [String!]) {
+                $console: String, $favorite: Boolean, $libraryIds: [Int!], $fileChecks: [String!], $publishers: [String!]) {
         apps(groupByAppId: true, orderBy: $orderBy, page: $page, pageSize: $pageSize,
              appType: $appType, search: $search, owned: $owned,
-             upToDate: $upToDate, complete: $complete, console: $console, favorite: $favorite, libraryId: $libraryId, publishers: $publishers) {
+             upToDate: $upToDate, complete: $complete, console: $console, favorite: $favorite, libraryIds: $libraryIds, fileChecks: $fileChecks, publishers: $publishers) {
             total
             items {
                 appId
@@ -149,9 +153,9 @@ const ICONS_QUERY = `
 // itself considers a real update.
 const LIST_QUERY = `
     query TitlesList($page: Int!, $pageSize: Int!, $search: String, $owned: Boolean, $filter: TitleFilter,
-                     $orderBy: OrderBy, $favorite: Boolean, $console: String, $libraryId: Int, $publishers: [String!]) {
+                     $orderBy: OrderBy, $favorite: Boolean, $console: String, $libraryIds: [Int!], $fileChecks: [String!], $publishers: [String!]) {
         titles(owned: $owned, search: $search, filter: $filter, orderBy: $orderBy, favorite: $favorite,
-               console: $console, libraryId: $libraryId, publishers: $publishers,
+               console: $console, libraryIds: $libraryIds, fileChecks: $fileChecks, publishers: $publishers,
                page: $page, pageSize: $pageSize) {
             total
             items {
@@ -197,7 +201,8 @@ function queryVariables() {
         orderBy: librarySort,
         console: activeConsole || null,
         favorite: onlyFavorites || null,
-        libraryId: activeFolder,
+        libraryIds: activeFolders.length ? activeFolders : null,
+        fileChecks: activeFileChecks.length ? activeFileChecks : null,
         publishers: activePublishers.length ? activePublishers : null,
     };
 }
@@ -222,7 +227,8 @@ function listQueryVariables() {
         orderBy: librarySort,
         favorite: onlyFavorites || null,
         console: activeConsole || null,
-        libraryId: activeFolder,
+        libraryIds: activeFolders.length ? activeFolders : null,
+        fileChecks: activeFileChecks.length ? activeFileChecks : null,
         publishers: activePublishers.length ? activePublishers : null,
     };
 }
@@ -364,17 +370,17 @@ const CARD_PILLS = {
 // The console pills' counts (Both / Switch / Switch 2), with the view's own filters.
 const CARD_COUNTS_QUERY = `
     query CardCounts($appType: [AppType!], $search: String, $owned: Boolean, $upToDate: Boolean,
-                     $complete: Boolean, $favorite: Boolean, $libraryId: Int, $publishers: [String!]) {
-        consoleAll: apps(groupByAppId: true, appType: $appType, search: $search, owned: $owned, upToDate: $upToDate, complete: $complete, favorite: $favorite, libraryId: $libraryId, publishers: $publishers, page: 1, pageSize: 1) { total }
-        consoleSwitch: apps(groupByAppId: true, appType: $appType, search: $search, owned: $owned, upToDate: $upToDate, complete: $complete, favorite: $favorite, libraryId: $libraryId, publishers: $publishers, console: "switch", page: 1, pageSize: 1) { total }
-        consoleSwitch2: apps(groupByAppId: true, appType: $appType, search: $search, owned: $owned, upToDate: $upToDate, complete: $complete, favorite: $favorite, libraryId: $libraryId, publishers: $publishers, console: "switch2", page: 1, pageSize: 1) { total }
+                     $complete: Boolean, $favorite: Boolean, $libraryIds: [Int!], $fileChecks: [String!], $publishers: [String!]) {
+        consoleAll: apps(groupByAppId: true, appType: $appType, search: $search, owned: $owned, upToDate: $upToDate, complete: $complete, favorite: $favorite, libraryIds: $libraryIds, fileChecks: $fileChecks, publishers: $publishers, page: 1, pageSize: 1) { total }
+        consoleSwitch: apps(groupByAppId: true, appType: $appType, search: $search, owned: $owned, upToDate: $upToDate, complete: $complete, favorite: $favorite, libraryIds: $libraryIds, fileChecks: $fileChecks, publishers: $publishers, console: "switch", page: 1, pageSize: 1) { total }
+        consoleSwitch2: apps(groupByAppId: true, appType: $appType, search: $search, owned: $owned, upToDate: $upToDate, complete: $complete, favorite: $favorite, libraryIds: $libraryIds, fileChecks: $fileChecks, publishers: $publishers, console: "switch2", page: 1, pageSize: 1) { total }
     }`;
 
 const LIST_COUNTS_QUERY = `
-    query ListCounts($search: String, $owned: Boolean, $filter: TitleFilter, $favorite: Boolean, $libraryId: Int, $publishers: [String!]) {
-        consoleAll: titles(owned: $owned, search: $search, filter: $filter, favorite: $favorite, libraryId: $libraryId, publishers: $publishers, page: 1, pageSize: 1) { total }
-        consoleSwitch: titles(owned: $owned, search: $search, filter: $filter, favorite: $favorite, libraryId: $libraryId, publishers: $publishers, console: "switch", page: 1, pageSize: 1) { total }
-        consoleSwitch2: titles(owned: $owned, search: $search, filter: $filter, favorite: $favorite, libraryId: $libraryId, publishers: $publishers, console: "switch2", page: 1, pageSize: 1) { total }
+    query ListCounts($search: String, $owned: Boolean, $filter: TitleFilter, $favorite: Boolean, $libraryIds: [Int!], $fileChecks: [String!], $publishers: [String!]) {
+        consoleAll: titles(owned: $owned, search: $search, filter: $filter, favorite: $favorite, libraryIds: $libraryIds, fileChecks: $fileChecks, publishers: $publishers, page: 1, pageSize: 1) { total }
+        consoleSwitch: titles(owned: $owned, search: $search, filter: $filter, favorite: $favorite, libraryIds: $libraryIds, fileChecks: $fileChecks, publishers: $publishers, console: "switch", page: 1, pageSize: 1) { total }
+        consoleSwitch2: titles(owned: $owned, search: $search, filter: $filter, favorite: $favorite, libraryIds: $libraryIds, fileChecks: $fileChecks, publishers: $publishers, console: "switch2", page: 1, pageSize: 1) { total }
     }`;
 
 let pillSeq = 0;      // like fetchSeq: an older count request never overwrites a newer one
@@ -386,11 +392,11 @@ async function loadPillCounts() {
     let vars;
     if (list) {
         const l = listQueryVariables();
-        vars = {search: l.search, owned: l.owned, filter: l.filter, favorite: l.favorite, libraryId: l.libraryId, publishers: l.publishers};
+        vars = {search: l.search, owned: l.owned, filter: l.filter, favorite: l.favorite, libraryIds: l.libraryIds, fileChecks: l.fileChecks, publishers: l.publishers};
     } else {
         const g = queryVariables();
         vars = {appType: g.appType, search: g.search, owned: g.owned, upToDate: g.upToDate,
-                complete: g.complete, favorite: g.favorite, libraryId: g.libraryId, publishers: g.publishers};
+                complete: g.complete, favorite: g.favorite, libraryIds: g.libraryIds, fileChecks: g.fileChecks, publishers: g.publishers};
     }
     let data;
     try {
@@ -1206,9 +1212,9 @@ function loadFiltersFromStorage() {
     // coming back to a page, and that must not bring back filters that were cleared.
     ['#ownershipAll', '#updateAll', '#completionAll'].forEach(id => $(id).prop('checked', true));
     $(onlyFavorites ? '#favoriteOnly' : '#favoriteAll').prop('checked', true);
-    // The folder remembered, while it is still one of the library's.
-    const savedFolder = parseInt(storageGet('libraryFolder'), 10);
-    $(LIBRARY_FOLDERS.some(f => f.id === savedFolder) ? `#folder${savedFolder}` : '#folderAll').prop('checked', true);
+    // The folders remembered, while they are still the library's; the File check groups.
+    setChosenFolders(savedList('libraryFolders', 'libraryFolder').map(Number));
+    setChosenFileChecks(savedList('libraryFileChecks'));
     // The publishers: ?publisher= (a game page's publisher link) or the ones remembered.
     const urlPublisher = new URLSearchParams(location.search).get('publisher');
     setChosenPublishers(urlPublisher !== null ? [urlPublisher] : savedPublishers());
@@ -1255,9 +1261,17 @@ function updateFilter() {
     }
     onlyFavorites = CAN_FAVORITE && $('#favoriteOnly').is(':checked');
     if (onlyFavorites) storageSet('libraryFavorites', '1'); else storageRemove('libraryFavorites');
-    const folder = parseInt($('.folder-toggle:checked').val(), 10);
-    activeFolder = LIBRARY_FOLDERS.some(f => f.id === folder) ? folder : null;
-    if (activeFolder !== null) storageSet('libraryFolder', String(activeFolder)); else storageRemove('libraryFolder');
+    activeFolders = $('.folder-toggle:checked').map((_, el) => parseInt(el.value, 10)).get()
+        .filter(id => LIBRARY_FOLDERS.some(f => f.id === id));
+    storageRemove('libraryFolder');   // the one-folder key of older versions
+    if (activeFolders.length) storageSet('libraryFolders', JSON.stringify(activeFolders));
+    else storageRemove('libraryFolders');
+    $('#folderAll').prop('checked', !activeFolders.length);
+    activeFileChecks = $('.file-check-toggle:checked').map((_, el) => el.value).get()
+        .filter(check => FILE_CHECKS.includes(check));
+    if (activeFileChecks.length) storageSet('libraryFileChecks', JSON.stringify(activeFileChecks));
+    else storageRemove('libraryFileChecks');
+    $('#fileCheckAll').prop('checked', !activeFileChecks.length);
     activePublishers = $('.publisher-toggle:checked').map((_, el) => el.value).get()
         .filter(name => LIBRARY_PUBLISHERS.includes(name));
     storageRemove('libraryPublisher');   // the one-publisher key of older versions
@@ -1294,7 +1308,8 @@ function clearAllFilters() {
     onlyFavorites = false;
     storageRemove('libraryFavorites');
     $('#favoriteAll').prop('checked', true);
-    $('#folderAll').prop('checked', true);
+    setChosenFolders([]);
+    setChosenFileChecks([]);
     setChosenPublishers([]);
     $('#publisherSearch').val('').trigger('input');
     $('#textFilter').val('');
@@ -1315,14 +1330,34 @@ function onFilterChange() {
     resetToFirstPage();
 }
 
-/** The publishers remembered in this browser (and the single one older versions kept). */
-function savedPublishers() {
+/** A list remembered in this browser under `key` (and the single value older versions
+ *  kept under `legacyKey`). */
+function savedList(key, legacyKey) {
     try {
-        const list = JSON.parse(storageGet('libraryPublishers') || '[]');
+        const list = JSON.parse(storageGet(key) || '[]');
         if (Array.isArray(list) && list.length) return list;
     } catch (e) { /* not JSON */ }
-    const single = storageGet('libraryPublisher');
+    const single = legacyKey ? storageGet(legacyKey) : null;
     return single ? [single] : [];
+}
+
+/** The publishers remembered in this browser (and the single one older versions kept). */
+function savedPublishers() {
+    return savedList('libraryPublishers', 'libraryPublisher');
+}
+
+/** Tick exactly these folders (the library's); "All" when there are none. */
+function setChosenFolders(ids) {
+    const chosen = new Set((ids || []).filter(id => LIBRARY_FOLDERS.some(f => f.id === id)));
+    $('.folder-toggle').each((_, el) => { el.checked = chosen.has(parseInt(el.value, 10)); });
+    $('#folderAll').prop('checked', !chosen.size);
+}
+
+/** Tick exactly these File check groups; "All" when there are none. */
+function setChosenFileChecks(checks) {
+    const chosen = new Set((checks || []).filter(check => FILE_CHECKS.includes(check)));
+    $('.file-check-toggle').each((_, el) => { el.checked = chosen.has(el.value); });
+    $('#fileCheckAll').prop('checked', !chosen.size);
 }
 
 /** Tick exactly these publishers (the ones the library has). */
@@ -1355,7 +1390,8 @@ function filterPublisherList(text) {
 /** The Filters button's dot: some filter that applies to the current view is set. */
 function updateFiltersDot() {
     const active = !!(activeOwnershipFilter || activeUpdateFilter || activeCompletionFilter || onlyFavorites
-                      || activeFolder !== null || activePublishers.length > 0);
+                      || activeFolders.length > 0 || activeFileChecks.length > 0
+                      || activePublishers.length > 0);
     $('#filtersActiveDot').prop('hidden', !active);
     // The button itself in the accent while a filter is set (no dot any more).
     $('#filtersMenuBtn').toggleClass('is-active', active);
@@ -1421,7 +1457,11 @@ $(document).ready(function () {
         resetToFirstPage();
     });
 
-    $('.ownership-toggle, .update-toggle, .completion-toggle, .favorite-toggle, .folder-toggle').change(onFilterChange);
+    $('.ownership-toggle, .update-toggle, .completion-toggle, .favorite-toggle').change(onFilterChange);
+    // Folders and File check take several choices; their "All" clears the others.
+    $('.folder-toggle, .file-check-toggle').change(onFilterChange);
+    $('#folderAll').change(() => { setChosenFolders([]); onFilterChange(); });
+    $('#fileCheckAll').change(() => { setChosenFileChecks([]); onFilterChange(); });
     // Publishers: each box applies at once; the search box narrows the list, and
     // "Choose the ones found" ticks every publisher it shows.
     $(document).on('change', '.publisher-toggle', onFilterChange);

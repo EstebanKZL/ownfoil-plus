@@ -242,7 +242,8 @@ def test_actions_use_the_existing_mutations_and_gates():
     assert "deleteTitleOverride(titleId: $id)" in js
     actions = _function_body(js, "renderActions")
     assert "canDownload()" in actions and "IS_ADMIN" in actions
-    assert "navigator.clipboard" in _function_body(js, "copyTitleId")
+    assert "copyText(titleId)" in _function_body(js, "copyTitleId")
+    assert "navigator.clipboard" in _function_body(js, "copyText")
     body = _function_body(js, "downloadAll")
     assert "/api/library/download/" in body
 

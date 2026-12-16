@@ -104,6 +104,13 @@ class Query:
         publishers: Annotated[Optional[List[str]], _arg(
             "Only titles of any of these publishers (as the catalogue names them): the "
             "Library's publisher filter with several chosen. Combines with `publisher`.")] = None,
+        library_ids: Annotated[Optional[List[int]], _arg(
+            "Only titles with an owned file in any of these library folders (their ids): "
+            "the Library's folder filter with several chosen. Combines with `libraryId`.")] = None,
+        file_checks: Annotated[Optional[List[str]], _arg(
+            "Only titles with a file in any of these File check groups: VALID, MODIFIED "
+            "(modified or repack), DAMAGED (corrupt or signature failed), UNCHECKED. "
+            "For admins and collaborators; ignored for anyone else.")] = None,
     ) -> TitleConnection:
         """A page of titles, from the catalogue and the library together. Requires
         shop access; returns an empty page otherwise."""
@@ -113,7 +120,7 @@ class Query:
             library_path=library_path,
             page=page, page_size=page_size, ctx=info.context, info=info, favorite=favorite,
             console=console, library_id=library_id, publisher=publisher,
-            publishers=publishers)
+            publishers=publishers, library_ids=library_ids, file_checks=file_checks)
 
     @described_field
     def apps(
@@ -153,6 +160,13 @@ class Query:
         publishers: Annotated[Optional[List[str]], _arg(
             "Only titles of any of these publishers (as the catalogue names them): the "
             "Library's publisher filter with several chosen. Combines with `publisher`.")] = None,
+        library_ids: Annotated[Optional[List[int]], _arg(
+            "Only titles with an owned file in any of these library folders (their ids): "
+            "the Library's folder filter with several chosen. Combines with `libraryId`.")] = None,
+        file_checks: Annotated[Optional[List[str]], _arg(
+            "Only titles with a file in any of these File check groups: VALID, MODIFIED "
+            "(modified or repack), DAMAGED (corrupt or signature failed), UNCHECKED. "
+            "For admins and collaborators; ignored for anyone else.")] = None,
     ) -> AppConnection:
         """A page of apps: base games, updates and DLC, owned or merely known.
         Requires shop access; returns an empty page otherwise.
@@ -170,7 +184,7 @@ class Query:
             search=search, order_by=order_by, group_by_app_id=group_by_app_id,
             page=page, page_size=page_size, ctx=info.context, info=info, console=console,
             favorite=favorite, library_id=library_id, publisher=publisher,
-            publishers=publishers,
+            publishers=publishers, library_ids=library_ids, file_checks=file_checks,
         )
 
     @described_field

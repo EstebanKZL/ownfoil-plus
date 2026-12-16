@@ -4,6 +4,28 @@ All notable changes to Ownfoil-Plus are documented here, version by version. Thi
 only covers this fork's own changes on top of [Ownfoil](https://github.com/a1ex4/ownfoil) -
 see the upstream project for its own history.
 
+## [6.2.5.65]
+
+- **The Library filters by File check.** Admins and collaborators, with the verification
+  marks on, get a *File check* group in the Library's filters: *Valid*, *Modified*,
+  *Damaged* and *Not checked*, several at once. A game stays when any of its files (base,
+  update or DLC) is in a chosen group, so the games to look at again - a damaged dump, a
+  repack, what the checks have not reached yet - are one click away in every view, next
+  to the other filters. The groups are the verification statuses themselves (Valid holds
+  a full check and a signature-only one; Modified holds modified files and repacks;
+  Damaged holds corrupt files and failed signatures), so every file lands in exactly one.
+  GraphQL's `titles`/`apps` take `fileChecks: [String!]` (VALID, MODIFIED, DAMAGED,
+  UNCHECKED); for anyone else it is left out, as the files' verdicts are not theirs to see.
+- **The folder filter takes several folders.** With three or more library folders one
+  folder at a time was too narrow (two disks of games, say): the folders are now chips
+  that tick on and off, *All* clears them, and a game stays when it has a file in any of
+  them. The choice is remembered as before. GraphQL's `titles`/`apps` take
+  `libraryIds: [Int!]` beside `libraryId`.
+- **A file's full path, copied from the game page.** In the game's *Files* dialog, whoever
+  sees the files' names (admins and collaborators) gets a folder button on each one that
+  copies its full path on the server - to find it on the disk or paste it into another
+  program - and shows it on hover.
+
 ## [6.2.5.64]
 
 - **Language packs in languages nobody here uses no longer count as missing.** Some
