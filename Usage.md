@@ -1,170 +1,203 @@
 # Using Ownfoil-Plus
 
-Once Ownfoil-Plus is running, the Shop Web UI is accessible with your computer/server IP and port, by navigating to `http://<computer/server IP>:8465`, i.e. `http://localhost:8465` from the same computer or `http://192.168.1.100:8465` from a device in your network.
+Open `http://<server address>:8465` in a browser: `http://localhost:8465` on the same
+computer, or something like `http://192.168.1.100:8465` from another device at home.
+
+- [First steps](#first-steps) and [console keys](#console-keys)
+- [The pages](#the-web-ui): what each one does
+- [The consoles](#clients): Tinfoil, Sphaira and CyberFoil
+- [Every setting](#settings-reference), in the order of the Settings page
 
 # First steps
 
-1. Open the Web UI.
-2. Go to `Admin` → `Settings` and __create an admin user__. Until you do, authentication is disabled and anyone who can reach the Web UI can change the configuration of your shop.
-3. Upload your [console keys](#console-keys) under `Titles`, so your files can be identified whatever their name.
-4. Configure the [workers](#workers) to optimize identification for large libraries.
-5. Add the directories containing your games under `Library` → `Paths`. Ownfoil-Plus scans a path as soon as you add it.
-6. Open the `Setup` page and configure your client on your Nintendo Switch with the values it shows you.
+1. Go to `Admin` → `Settings` and __create an admin user__. Until you do, there is no sign-in and anyone who reaches the page can change your shop.
+2. Upload your [console keys](#console-keys) under `Titles`, so files are identified whatever their name.
+3. If your library is large, set the [workers](#workers) first: identifying goes faster.
+4. Add your games folders under `Library` → `Paths`. Each one is scanned as soon as you add it.
+5. Open the `Setup` page and configure your console with the values it shows.
 
-By default the organizer and compression features are disabled until you turn them on, so your library isn't modified unexpectedly.
+The organizer and compression are off until you turn them on, so your files aren't touched unexpectedly.
 
 # Console keys
 
-Console keys are the keys dumped from your own Nintendo Switch. Ownfoil-Plus uses them to decrypt the metadata inside your files, which is how it identifies a game regardless of what the file is called.
+Console keys are dumped from your own Nintendo Switch. With them, Ownfoil-Plus reads what each file really holds, whatever it is called.
 
-Upload your `prod.keys` (or any `.keys` / `.txt` file with the same content) in the `Settings` under `Titles`, then hit `Submit`. Ownfoil-Plus checks every master key revision it contains and tells you if one is missing or wrong. A missing revision means the games released after it cannot be decrypted, so they will not be identified.
+Upload your `prod.keys` (any `.keys` or `.txt` file with the same content) in `Settings` → `Titles` and press `Submit`. Every master key revision is checked, and you are told if one is missing or wrong: the games released after a missing revision can't be identified.
 
-Without keys, Ownfoil-Plus falls back to reading the filename, and every file __must contain `[TITLEID][vVERSION]`__ or it won't be recognized.
+Without keys, only the file name is read, and it __must contain `[TITLEID][vVERSION]`__. These need valid keys:
 
-Three features need valid keys and are unavailable without them:
+* identifying files not named `[TITLEID][vVERSION]`
+* [file verification](#file-verification)
+* [file compression](#file-compression), and combining and splitting
 
-* identification of files that aren't named `[TITLEID][vVERSION]`
-* [file verification](#file-verification), which is disabled when no valid keys are loaded
-* [file compression](#file-compression), which has to decrypt the content to recompress it
+[NUP files](#nup-files) are the exception: they are read and checked without keys.
 
 # The Web UI
 
-The top bar links every page: `Library` and `Setup` for everyone with shop access, and for admins `Files`, `Tasks`, `Stats` and the `Admin` menu (dashboard, settings, services). `Files` shows how many files are not identified yet and `Tasks` how many are running. On a phone, admins get a bottom bar instead (`Library`, `Files`, `Tasks`, `Stats` and `More`, which holds the rest: setup, admin pages, theme, language and logout).
-
-## Upcoming releases
-
-`Upcoming releases` lists the games coming to the eShop by month, with `For you` (your wishlist and the next games of your sagas) and `Just released`: the games out in the last 30 days, newest first, in a row that scrolls sideways. Nintendo Switch and Switch 2 games both show, the latter marked. It comes from TitleDB, refreshed on the `TitleDB update interval` (Settings > Scheduler, 12 hours by default).
-
-## Nintendo Switch 2
-
-Switch 2 games (their title ids start with `04`) carry a `Switch 2` mark, and the Library's `Both` / `Switch` / `Switch 2` selector shows one console or both. `Settings > Library > I have a Nintendo Switch 2` (off by default) also shows the Switch 2 games you don't have in Sagas; the ones you have always show, and Upcoming releases always shows both consoles.
-
-## Settings lists
-
-The users, the library paths, the backups and the artwork disk usage open in a dialog from their `View ... (n)` button (the number is how many there are), so the Settings page keeps its length however many there are. Editing or deleting a user or path from the dialog comes back to it when done.
-
-## Sagas
-
-`Sagas` lists the series you have games of, from Wikidata: a search, `To complete` and `Complete` tabs, and a card per saga with how many you have, a cover strip with every game out so far (the missing ones greyed) and `View the saga`. A crossover stays only in the series its name carries (Fire Emblem Warriors in Fire Emblem, not in Dynasty Warriors), a game the catalogue lists twice under the same name (another region or edition) counts once, and a series whose every game is already in a bigger saga (Pokémon Legends inside the Pokémon main series) isn't listed apart.
-
-## Language
-
-The language menu in the navbar offers **Automatic (browser language)** - the default, which follows the language your browser asks for and falls back to English - and English, Español, Français, Deutsch, Italiano, Português, Nederlands, Русский, 日本語, 한국어 and 简体中文. The choice is kept in this browser. Notifications have their own language, in `Settings > Notifications`.
-
-## Library view options
-
-`Por página`, beside the pages above and below the games, sets how many a page shows: 10 to 100, each rounded to whole rows of the cards that fit at the window's width (with four cards a row: 12, 20, 32 ... 100), so no row is left short; resizing the window refits it. The Cards view shows at most four cards a row, the Compact view more, smaller ones. `Filtros` groups the filters by ownership, updates and DLC (by the state of the files in the List view), with `Clear filters` at the top. With two or more library folders, `Filtros` also has `Folder` (the folders by name - their paths are never shown; tick one or several, a game stays when it has a file in any of them) and the sort list a `Folder` order; `Statistics > Space by library` shows each folder with its games, files, size and the free space of its disk. `Filtros > Publisher` keeps the games of the publishers you tick in the list of the library's publishers (with how many games each has); type part of a name to narrow the list, and `Choose the ones found` ticks every match at once. A game's page links its publisher to the same filter, with that one publisher ticked. Admins and collaborators with the verification marks on also get `File check`: `Valid` (fully checked, or its signature), `Modified` (modified or a repack), `Damaged` (corrupt or a failed signature) and `Not checked`; tick several to see the games with a file in any of them.
-
-## Theme, style and search
-
-The sun/moon icon in the navbar sets two things:
-
-- the **mode**: **light**, **dark** (the default) or **automatic**, following the device's own setting;
-- the **style**, the colors of the interface: **Joy-Con** (the default: cyan to navigate, red for actions), **Ownfoil-Plus** (cyan, the logo's color) or **Neon** (red, with cyan details).
-
-Both are remembered per browser. The admin chooses the style everyone sees by default, also on the login page, in `Settings > Appearance`; a browser that picked its own keeps it until `Use the server's style` is chosen.
-
-**Search** from any page with `Ctrl+K` (`Cmd+K` on a Mac), `/`, or the magnifier in the navbar: type a game's name or title ID, a file name or a user's name or email (admins and collaborators), or a page - every page and panel is listed, Settings once (its sections' words, like "notifications" or "users", find it). Arrow keys move through the results and `Enter` opens one: a game opens its page, a file opens the Files page filtered to it, a user opens the users list searched for them. Results only include what your account can access.
-
-## Installing as an app
-
-The web UI can be installed as an app on a phone, tablet or computer (its own icon and window, no browser bar), using the shop's name. When the browser offers it, an `Install app` button appears in the navbar; otherwise use the browser's own menu (`Install app` / `Add to Home Screen`). Static files are cached so pages open faster, and a "can't reach the server" page is shown instead of a browser error when the server is down. Library data, downloads and uploads always come live from the server.
-
-Browsers only allow this over **HTTPS** (see [Remote access and HTTPS](./Install.md#remote-access-and-https)) or on `localhost`: on a plain `http://192.168.x.x` address the button doesn't appear and the site works exactly as a normal web page.
-
-## Dashboard
-
-The landing page of `Admin`. At the top, what needs attention, each linking to where to fix it: missing console keys, an unreachable library, low disk space, corrupt or unidentified files, duplicates, failed tasks, no backups yet. Then the figures that matter (games and how many are complete and up to date, files and total size, downloads this week, running and queued tasks), a bar per library with the space used and free (amber below 15 % free, red below 5 %), the recently added files across the page, and below the uploaded saves - every user's, each with a download button - and the latest downloads (file, size, address, user and client); each list shows ten rows and scrolls the rest. Each service's state (maintenance, notifications, the shop...) is under [Services](#services).
-
-`Upload files`, on the dashboard next to `Storage`, adds games from the browser: pick the destination library (each one shows the free space of its disk), then drop `nsp`, `nsz`, `xci`, `xcz` or `nup` files (or click to choose them). An unfinished upload belongs to the user who started it: nobody else can add to it or cancel it. They go up in chunks, one file at a time, with progress and speed, and can be paused, resumed or cancelled. If the connection drops, the tab is closed or the server restarts, choosing the same file again continues from where it stopped; unfinished uploads are listed in the same window and removed after 7 days without activity. While uploading, the file is a hidden `.part` file in the library folder that scans ignore; once complete it's renamed into place and identified like any other new file. A file whose name is already in the library is refused.
+The top bar links every page: `Library`, `Upcoming`, `Sagas` and `Setup` for whoever has shop access; `Saves` for whoever keeps saves; and for admins `Files` (with how many files aren't identified), `Tasks` (with how many are running), `Stats` and the `Admin` menu (Dashboard, Settings, Services). On a phone, admins get a bar at the bottom, with the rest under `More`.
 
 ## Library view
 
-The landing page: your whole library as cards, a compact grid or a list.
+Your whole library, as cards, a compact grid or a list.
 
-- **At the top**, four tiles: the number of games, pending updates, missing DLC, and the games **up to date** with their share (*Up to date · 64%*, with a small bar). Each tile shows its games when clicked. A DLC announced with a release date still ahead isn't counted as missing until that day: its game's page says *Out on 12/03/2027* instead.
-- **The toolbar**: search (by name or title ID), sort by **name**, **release date**, **region**, **size**, **date added** or **ID**, with a button for each direction, the view (cards, compact, list), the **View** menu (games per page - one for every view - and the card size, which Cards and Compact each remember) and the **Filters** menu (ownership, update, DLC, favourites). A dot on *Filters* means some filter is on. Every view, the list too, takes the same filters.
-- **The pills** under it pick the console - *All*, *Switch*, *Switch 2* - each with how many games it gives, in every view. The other filters are in the Filters menu; the tiles at the top apply the common ones in one click.
-- **Favourites**: the star at the top right of a cover (or *Add to favourites* on the game's page) marks a game. Each user has their own list; *Favourites only* in the Filters menu shows just those games, on top of the other filters.
-- **Each card** is one game: its cover with the file's format (NSP, NSZ, XCI or XCZ) at the bottom left and an orange arrow at the bottom right when it has an update pending, then its name, publisher and year, title ID and DLC (*DLC 3/10*, or *No DLC*). A game you have only DLC or an update of shows in gray, with *Base game missing*. On a narrow card the state badges show just their icon. The **Compact** view has the same, smaller, five or six a row. The cover or the name opens the game's page.
+- **Four tiles** at the top: games, pending updates, missing DLC, and games up to date with their share. Click one to see its games.
+- **The toolbar**: search by name or title ID; sort by name, release date, region, size, date added, ID or folder, in either direction; the view; and `Filters`.
+- **The console**: `Both`, `Switch` or `Switch 2`, each with how many games it gives.
+- **Games per page**: 10 to 100, beside the page numbers, rounded so every row is full at your window's width. Cards shows up to four a row; Compact shows more, smaller ones.
 
-A DLC counts as missing only when no version of it is in the library; one with a newer version is a pending update.
+**Each card** is one game: its cover, the file's format at the bottom left, an orange arrow at the bottom right if an update is pending, then its name, publisher and year, title ID and DLC (*DLC 3/10*, or *No DLC*). A game you only have DLC or an update of shows in gray, with *Base game missing*. On a narrow card the state badges show just their icon. The cover or the name opens the game's page.
 
-Search, sort, view, filters and page size are remembered per browser. Opening a game clears the filters and the search, so coming back shows the whole library under *All*. When nothing matches, *Clear filters* resets them.
+**What counts as missing**: a DLC you have no version of (one with a newer version is a pending update). A DLC announced for a later date doesn't count until that day, and neither does a [language pack in a language you don't use](#what-the-web-shows).
+
+**Filters** work the same in every view, and the button is highlighted while one is on:
+
+| Filter | Shows |
+| --- | --- |
+| Ownership, Updates, DLC | Owned or missing; up to date or not; complete or not |
+| Folder | Games with a file in any of the folders ticked. Only with two or more library folders; shows their names, never their paths |
+| File check | Games with a file in any of the groups ticked: `Valid` (fully checked, or its signature), `Modified` (modified or a repack), `Damaged` (corrupt or a failed signature) or `Not checked`. For admins and collaborators, with the verification marks on |
+| Publisher | Games of the publishers ticked. Type to narrow the list; `Choose the ones found` ticks them all. A game page's publisher is a link to this filter |
+| Favourites | Only your starred games. The star is at the top right of a cover, or on the game's page; each user has their own |
+
+Sort, view, filters and page size are remembered in each browser; the search starts empty each time. The browser's Back from a game returns to the same page of the list and the same spot. `Clear filters` resets everything.
 
 ## Game page
 
-Every game has its own page, `/game/<title ID>`, opened from its card in the Library, its name in the list view, or a search with `Ctrl+K`. A DLC opens its game's page, scrolled to that DLC.
+Open it from a card, a name in the list, or a search. A DLC opens its game's page at that DLC.
 
-- **At the top**, the cover over the game's own artwork, whether you have it (and whether it's up to date and complete), the publisher and year, and the actions: *Files* (when web downloads are on in Settings, for users with shop access), *Edit metadata* (admins) and *Copy title ID*. *Files* opens a dialog with every file of the game you may download - its name for admins, what it holds for everyone else, with its size and verification - each with its own download button and *Download all* at the foot. Admins and collaborators also get a folder button on each file that copies its full path on the server. Downloads are the browser's own, saved like any other download.
-- **The details**: title ID, release date, region, languages, genre, players, rating, size, the version you have and the latest one. Details the catalogue doesn't have aren't shown.
-- **The sections**: the description; the screenshots (click one to see it full size); the updates, with a notice when you don't have the latest; and the DLC, the ones you have and the ones missing. Each update says the firmware it needs: from TitleDB, or, for the updates you have, read from the file itself when TitleDB doesn't know it.
+- **At the top**: the cover, whether you have the game and it is up to date and complete, its publisher and year, and the buttons.
+- **Files** (with [web downloads](#what-the-web-shows) on, for users with shop access): every file of the game, with its size and verification, to download one by one or with `Download all`. Admins and collaborators see the files' names and can copy their full path; everyone else sees what each file holds.
+- **The details**: title ID, release date, region, languages, genre, players, rating, size, your version and the latest. What the catalogue doesn't know isn't shown.
+- **The sections**: description, screenshots, updates and DLC, the ones you have and the ones missing. Each update says the firmware it needs, from TitleDB or read from your own file. A DLC still to come says *Out on* and its date.
 
-*Edit metadata* corrects the name, developer, publisher, release date or description for this shop; an empty field keeps the catalogue's value, and *Back to the catalogue data* undoes your changes.
+**Edit metadata** (admins) corrects the name, developer, publisher, release date or description. An empty field keeps the catalogue's value; `Back to the catalogue data` undoes your changes.
 
-It also changes the game's **cover**: *Search the eShop* finds it in the European eShop by its name (Switch 2 games only among the Switch 2's), *Choose an image* takes one from your computer, and an image pasted with Ctrl+V works too (*Search the web* opens an image search for the games the eShop doesn't have). Each opens in a square that stays still while the image moves under it: drag it, zoom with the wheel, the slider or + and −, *Fit whole* or *Reset*, and *Crop* re-crops the cover you have. It is saved with the rest on *Save*, stored as the server's own copy of the image, and *Use the original* gives back the catalogue's.
+It also changes the **cover**: `Search the eShop` looks in the European eShop, `Choose an image` takes one from your computer, and Ctrl+V pastes one (`Search the web` opens an image search for what the eShop doesn't have). Drag the image and zoom with the wheel, the slider or + and −; `Fit whole` and `Reset` help, and `Crop` adjusts the cover you already have. It is kept on your server when you press `Save`, and `Use the original` brings back the catalogue's.
 
-A game the catalogue has no cover of (a Switch 2 game, homebrew, one TitleDB doesn't know) shows the **official icon its own file carries**: a NUP brings it inside, and an NSP, NSZ, XCI or XCZ gives it with the console keys, read when the file is identified (and once, at the first start, for the games already in the library). The catalogue's cover always wins when it has one. The *Library* link at the top, or the browser's Back, goes back to the Library as you left it: the same page, filters, search and scroll.
+A game with no cover in the catalogue shows the **icon its own file carries**: a NUP has it inside, and the other formats need the console keys.
 
-## Setup page
+## Upcoming releases
 
-This is the page to use when configuring a client on your Nintendo Switch. It prints the configuration tables for Tinfoil, Sphaira and CyberFoil, already filled in with your own address and port, and the exact menu path to follow in each app.
+The games coming to the eShop, by month, for Switch and Switch 2. The heart adds one to your wishlist (each user has their own), `For you` gathers your wishlist and the next games of your sagas, and `Just released` holds the last 30 days. It comes from TitleDB, refreshed as set in the [Scheduler](#scheduler).
 
-It has two tabs. `Local Access` is for when your Switch and your Ownfoil-Plus server are on the same network, and uses your server's LAN IP. `Remote Access` is for reaching your shop over the internet, and uses the `Shop URL` you configured in the [Shop](#shop) settings.
+## Sagas
 
-## Files page
+The series you have games of, with a search and the `To complete` and `Complete` tabs. Each card says how many you have (*4 of 6*) and shows the covers, the missing ones in gray; `View the saga` lists the ones you have, the ones you miss and the ones to come.
 
-Admin only. Search and filter every file in the library and act on it (retry identification, verify, compress, decompress, delete), with one-click cleanups for duplicates and outdated updates.
+The series come from [Wikidata](https://www.wikidata.org): the server asks after a TitleDB refresh, at most once a week, and keeps the answer in `data/series.json`.
 
-With languages chosen in `Settings > Library > Languages of language packs and commentary`, `Language packs you don't use` lists the language packs, voice-over packs and commentary you have in the other languages. None is selected at first: switch on the ones to delete and press delete; `Keep this DLC` keeps one for good. A file holding several contents is never listed.
+- A crossover counts only in the series its name carries: Fire Emblem Warriors is in Fire Emblem, not in Dynasty Warriors.
+- A game listed twice under the same name (another region or edition) counts once.
+- A series whose games are all in a bigger one isn't listed apart: Pokémon Legends is inside Pokémon.
 
-A compression, decompression, Combine or Split that runs out of disk room fails saying which folder and how much is free; Combine and Split check the room before they start.
+`Upcoming` and `Sagas` are open to whoever can see the Library.
 
+## Nintendo Switch 2
 
-## Tasks page
-
-Everything Ownfoil-Plus does in the background is a task, and this page shows them live: what is queued, what is running with its progress, what is scheduled to run later, and what failed. Failed tasks stay until you dismiss them, so you can see what went wrong earlier.
-
-The worker section shows what each worker process is doing right now. How many there are is configured in [Workers](#workers), you can use it to see if the backlog of tasks can be optimized.
-
-## Stats page
-
-Admin only. An overview of the library: games, files, total size and unidentified files; the space each format takes (a donut) and each library (bars - click one for its titles); how much of the library is verified (a ring, with a row per status that lists its files); how much you own of each kind of content (base, updates, DLC); the ten largest files, each linking to its game; and, under `Downloads`, the download history: how many downloads and how much data over the last 7, 30, 90 or 365 days, a per-day chart, the most downloaded titles, counts per user and per client (Tinfoil, Sphaira, CyberFoil or the web UI), and the 50 latest downloads with who took them and from which address.
-
-A file taken again by the same address within a minute counts once, so a console resuming or probing a download isn't counted twice. The history is kept for good (nothing is pruned), survives deleting the file it refers to, and can be cleared from the same section (the per-file download counters are kept).
-
-## My account
-
-Every signed-in user has `My account` (the person icon at the top right): your console's firmware, so games and updates that need a newer one are marked in the Library and on their pages, whether the Library's List view shows each game's background image for you, and whether the verification marks (valid, repack, corrupt) show beside the files - each one yours or as the server says (`Settings > Library`). Also your profile picture, shown in the top bar and in the users table: one of the gallery's avatars, or a picture you upload (PNG, JPEG, WebP or GIF up to 5 MB, cropped square and shrunk on the server, kept in `data/avatars/`).
-
-## Upcoming releases and Sagas
-
-`Upcoming` lists the games still to come to the eShop, by month, from TitleDB. The heart adds one to your wishlist (each user has their own); `For you` gathers your wishlist and the next games of the sagas you already have. `Sagas` lists the series you have games of, as "4 of 6", and opens each one with the games you have, the ones you're missing and the ones still to come. The series come from [Wikidata](https://www.wikidata.org): the server asks for them after a TitleDB refresh, at most once a week, and keeps them in `data/series.json`. Both pages follow the Library's access: anyone on a public shop, otherwise users with shop access.
-
-## Compress / Decompress and Combine / Split (Files)
-
-Two tiles on the Files page, admins only (collaborators see them without the buttons); both need the console keys. Under each, the settings it follows, each linking to its control: the compression level and **Delete the originals** (Settings > Library > Compression; on by default - off, both files stay: the original keeps its record, and the new file is added, identified and verified on its own; your duplicate settings decide between them).
-
-- **Compress / Decompress**: each game with its NSP, NSZ, XCI and XCZ files (base, update, DLC or bundle). Filter by *Uncompressed* / *Compressed* or by format, tick files - a game's checkbox ticks all of its own - and press *Compress* (NSP to NSZ, XCI to XCZ) or *Decompress* (back). Each file becomes a task (see Tasks) and is converted in its own folder, checked before its original goes.
-- **Combine / Split**: *To combine* lists each game whose base is a separate NSP/NSZ file and that has its update and/or DLC as separate NSP/NSZ files; each becomes a task that writes one file next to the base, named `Game name [TitleID].nsp` (`.nsz` when a part is already compressed), with the base, the **latest** update and every DLC - older updates and delta fragments are left out. *Combined* lists the combined files; *Split* writes one file per content next to it (`Name [ID][vVersion].nsp`). Nothing is recompressed, and every new file is checked against its source before an original goes. XCI and NUP files aren't offered.
+Switch 2 games (their title IDs start with `04`) carry a `Switch 2` mark. `Settings > Library > I have a Nintendo Switch 2`, off by default, also shows in Sagas the Switch 2 games you don't have. The ones you have always show.
 
 ## Saves page
 
-Users with the `Backup` permission see their own backups JKSV uploaded to the save vault (see [Save vault](#save-vault)), one row a game: the backups as blocks to its right, the newest first, scrolling sideways when they don't fit. A block downloads its backup; its bin (on hover, always on a touch screen) deletes it - only one's own, admins included. Every user's uploads are on the Dashboard's *Uploaded saves*, for admins and collaborators. An amber notice at the top says what the server keeps: how many backups of each game, and how many different games each user may keep saves of (with how many they already use).
+For users with the `Backup` permission: the save backups JKSV uploaded to your [save vault](#save-vault), one row per game, newest first. Click a backup to download it; its bin deletes it. You can only delete your own, even as an admin. A notice at the top says how many backups of each game are kept, and for how many games.
+
+## Setup page
+
+How to configure Tinfoil, Sphaira and CyberFoil on your console, with your own address and port already filled in and the menu path in each app. `Local Access` is for a console on the same network as the server; `Remote Access` is for over the internet, and uses the `Shop URL` from the [Shop](#shop) settings.
+
+## My account
+
+For every signed-in user (the person icon, top right):
+
+- your console's firmware, so games and updates that need a newer one are marked;
+- whether the List view shows each game's background image, and whether the verification marks show;
+- your profile picture: an avatar from the gallery, or your own image (PNG, JPEG, WebP or GIF, up to 5 MB), kept in `data/avatars/`;
+- your email and password, the [server's news by email](#notifications), and your [save vault](#save-vault).
+
+## Theme, style and search
+
+**The sun/moon icon** sets the mode - light, dark (the default) or automatic, following your device - and the style: `Joy-Con` (cyan and red, the default), `Ownfoil-Plus` (cyan) or `Neon` (red). Each browser remembers its own. The admin chooses everyone's starting style in [Appearance](#appearance); `Use the server's style` goes back to it.
+
+**Search** from any page with `Ctrl+K` (`Cmd+K` on a Mac), `/` or the magnifier: games by name or title ID, pages, and, for admins and collaborators, files and users. The arrow keys move through the results and `Enter` opens one. You only see what your account can open.
+
+## Language
+
+The language menu follows your browser by default (English if it isn't one of ours) or stays on the one you pick: English, Español, Français, Deutsch, Italiano, Português, Nederlands, Русский, 日本語, 한국어 or 简体中文. [Notifications](#notifications) have their own language.
+
+## Installing as an app
+
+Press `Install app` in the top bar, or use the browser's own menu (`Install app` / `Add to Home Screen`), to get the web UI with its own icon and window. Pages open faster, and if the server is down you get a clear message. The library, downloads and uploads always come live from the server.
+
+Browsers only allow it over **HTTPS** (see [Remote access and HTTPS](./Install.md#remote-access-and-https)) or on `localhost`. On a plain `http://192.168.x.x` address the button doesn't show, and the site works as a normal page.
+
+# Admin pages
+
+For admins. Collaborators see them too, but can only upload games.
+
+## Dashboard
+
+- **What needs attention**, each with a link to fix it: missing keys, an unreachable library, low disk space, corrupt or unidentified files, duplicates, failed tasks, no backups yet.
+- **The figures**: games, how many are complete and up to date, files and size, downloads this week, tasks.
+- **Storage**: a bar per library, amber below 15 % free and red below 5 %.
+- **The lists**: files added lately, every user's uploaded saves, and the latest downloads.
+
+**Upload files**, beside `Storage`: pick the library (each shows its free space) and drop `nsp`, `nsz`, `xci`, `xcz` or `nup` files. They go up one at a time, and can be paused, resumed or cancelled.
+
+- If the connection drops or the server restarts, choose the same file again and it continues. Unfinished uploads are removed after 7 days without activity.
+- An unfinished upload belongs to whoever started it: nobody else can add to it or cancel it.
+- It is a hidden `.part` file until it is complete; then it is identified like any other.
+- A file whose name is already in the library is refused.
+
+## Files page
+
+Every file of the library: search, filter and act on it (retry its identification, verify, compress, decompress, delete). The tiles at the top open:
+
+| Tile | Shows |
+| --- | --- |
+| Unidentified | Files that matched nothing in the catalogue |
+| Verification | Files that failed their check, or not checked yet |
+| Duplicates | Content you have more than once, with the copy recommended and why |
+| Outdated updates | Updates older than one you also have. `Keep this update` saves one for good |
+| Language packs you don't use | DLC in languages [you didn't choose](#what-the-web-shows). None is selected at first; `Keep this DLC` saves one for good. Files holding several contents are never listed |
+| Pending | Files still to be processed with your current settings |
+
+### Compress / Decompress and Combine / Split (Files)
+
+Two more tiles, with buttons for admins only. Both need the console keys, and show the settings they follow: the compression level and whether the originals are deleted (see [File compression](#file-compression)).
+
+- **Compress / Decompress**: tick files, or a game to tick all of its own, and press `Compress` (NSP to NSZ, XCI to XCZ) or `Decompress`. Each file is converted in its own folder.
+- **Combine**: joins a game's separate NSP/NSZ files - the base, the **latest** update and every DLC - into one file next to the base, `Game name [TitleID].nsp` (`.nsz` if a part was compressed). Older updates and delta fragments are left out.
+- **Split**: the opposite, one file per content, `Name [ID][vVersion].nsp`.
+
+Combining and splitting don't recompress anything, and don't take XCI or NUP files. Every new file is checked before its original goes. If the disk fills up, the task says which folder and how much is free; Combine and Split check the room before they start.
+
+## Tasks page
+
+Everything done in the background, live: what is queued, running, scheduled for later, and failed. Failed tasks stay until you dismiss them. It also shows what each [worker](#workers) is doing, which helps decide whether you need more.
+
+## Stats page
+
+- Games, files, total size and unidentified files.
+- The space each format takes, and each library with its games, files and free space (click one for its games).
+- How much is verified, with the files in each state.
+- How much you have of each kind of content, and the ten largest files.
+- **Downloads** over the last 7, 30, 90 or 365 days: a chart per day, the most downloaded games, counts per user and client, and the latest 50 with who and from which address.
+
+A file taken again by the same address within a minute counts once. The download history is kept for good, even after the file is deleted, until you clear it there; each file's own counter stays.
 
 ## Services
 
-`Admin > Services` shows each service with its state, `Active` or `Inactive`, a switch that turns it on or off at once, and a link to where it's set up: user registration, the store, the public shop, the file watcher, maintenance and backups, notifications, the save vault and LAN discovery. The store's switch closes the shop to consoles: Tinfoil, Sphaira and CyberFoil are told the shop is closed, and the web library keeps working for whoever may see it. `Public shop` lets consoles in without a user and password (the same switch as in [Shop](#shop)); `File watcher` picks up new, moved and deleted files as they happen (the same as in [File watcher](#file-watcher)). What LAN discovery does, and what Docker and Windows need for it, is explained in `Settings > Server network`.
+Each service with a switch and a link to its settings: user registration, the store, the public shop, the file watcher, maintenance and backups, notifications, the save vault and LAN discovery. With the store off, the consoles are told the shop is closed, and the web library keeps working.
 
 ## Settings page
 
-Admin only, and a single scrolling page with its sections as cards. A long explanation of an option is folded into an ⓘ beside its name: it opens on hover with a mouse, or on a tap on a phone; short ones stay in view. An index beside them (a row of chips under the top bar on phones) marks the section you're reading and takes you to any of them; the address follows, so `/admin/settings#Notifications` - or any other section's name - opens the page right there.
+One page with a card per topic and an index beside it (a row under the top bar on phones). An ⓘ holds a longer explanation: hover or tap it. Long lists - users, paths, backups, artwork - open from their `View ... (n)` button. The address follows the section, so `/admin/settings#Notifications` opens right there.
 
 # Clients
 
 Ownfoil-Plus supports multiple clients to install content on your Nintendo Switch. They can be enabled and disabled individually in the [Shop](#client-access) settings.
 
 ## [Tinfoil:](https://tinfoil.io/Download)
+
 - `HTTP` / `HTTPS` protocol support
 - User authentication
 - Shop browsing with icons and banners
@@ -176,6 +209,7 @@ Ownfoil-Plus supports multiple clients to install content on your Nintendo Switc
 - Tinfoil shop customization
 
 ## [Sphaira:](https://github.com/ITotalJustice/sphaira)
+
 - `HTTP` / `HTTPS` protocol support
 - User authentication
 - Directory-based file browsing
@@ -187,6 +221,7 @@ Sphaira browses your shop as a folder tree rather than a shop listing, so what y
 Sphaira identifies itself in its requests since version `1.0.6`, which Ownfoil-Plus needs to serve the shop. Be sure to use an up to date version if encountering issues.
 
 ## [CyberFoil:](https://github.com/luketanti/CyberFoil)
+
 - `HTTP` / `HTTPS` protocol support
 - User authentication
 - Shop browsing with icons and Sections (Updates, DLC)
@@ -213,9 +248,17 @@ This is how you get several shops out of one Ownfoil-Plus: add one entry per fil
 
 Note that only the unfiltered shop shows unidentified files. If a file shows up in the root shop but in none of the filters, it was not identified.
 
+# NUP files
+
+A NUP (`.nup`) holds a decrypted game, its updates and its DLC in one file. Ownfoil-Plus reads it without console keys: it shows as one file holding each part (in the game page's *Files* dialog), it is verified by checking every file inside against its SHA-256, Organize moves it as one file (with the multi-content template when it holds more than one part), and a NUP and an NSP or XCI of the same game are both kept - they are never duplicates of each other, nor outdated updates to remove (an update held only by a NUP never makes an update NSP obsolete).
+
+Checking a NUP also looks at the metadata no hash covers - a build ID that isn't 32 bytes, text that isn't UTF-8, names or icons by language that run past their record - and a NUP whose table of contents is hostile (names longer than a console takes, folders sharing their children) is refused. Metadata whose types an early packer counted from 0 is read one up, as the format means it; the file is never rewritten. A game rebuilt with its update inside (hacBrewPackLZ) counts as up to date.
+
+NUP files are never listed to consoles: Tinfoil, Sphaira and CyberFoil can't install them. They stay in the web library, to download from the browser.
+
 # Settings reference
 
-The sections below follow the order of the `Settings` page.
+In the same order as the `Settings` page.
 
 ## Authentication
 
@@ -234,9 +277,24 @@ Each user has up to four permissions:
 
 You can also create users from [environment variables](./Install.md#environment-variables) at startup, which is handy to avoid ever running an instance without an admin.
 
+## User registration
+
+People can make their own accounts when an admin turns on `Allow public registration`. New accounts browse and download games and set up Tinfoil and Sphaira (shop access) - never the administration or the saves.
+
+- **With the form** (`Create an account` on the sign-in page): user name, email and password. The account works once its email is verified from the link we send (it lasts a day, once); until then it can't sign in, on the web or from the console. An email nobody verified blocks no one: whoever owns it can still sign up with it. Signing up with an email that an account already uses answers the same and emails that account's owner. Needs email set up: [how](./Install.md#public-registration-email-smtp-and-google-sign-in).
+- **With Google** (`Sign in with Google`): makes the account with the Google email, already verified, and a user name taken from it. It also signs into an existing account with that same **verified** email. An account made with Google sets a password in My account to use Tinfoil and Sphaira.
+- **Forgot your password?** sends a link that works for an hour, once.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `Allow public registration` | Off | Off: nobody makes accounts, with the form or with Google. |
+| `Server's public address` | - | Where links in emails point, such as `https://shop.example.com`. Needed for account emails: empty, signing up with the form and password resets are off (never the address a request came in on, which anyone can forge). |
+
+The section also shows whether email and Google are set up, and sends a test email. Existing accounts don't change: they can add an email in My account to use Google and password resets.
+
 ## Library
 
-This section is where you tell Ownfoil-Plus what your library is, how to watch it, and how to automatically manage the files in it.
+Where your games are, and what Ownfoil-Plus does with them by itself.
 
 Every file goes through the same pipeline, in order: it is __identified__ (what game, which version, base/update/DLC it contains), __verified__, __organized__, then __compressed__. A step that is disabled or already done is skipped, so a settled library does nothing at all. This is why enabling compression on an existing library starts compressing everything.
 
@@ -244,7 +302,7 @@ Every file goes through the same pipeline, in order: it is __identified__ (what 
 
 Add the directories containing your content here. The path has to already exist on the machine running Ownfoil-Plus: with Docker that means the path *inside* the container, so `/games`, not the path on your NAS.
 
-Ownfoil-Plus scans a path as soon as you add it, looking for `nsp`, `nsz`, `xci` and `xcz` files. The arrows button on a row rescans that one path, and `Scan library` rescans all of them. If enabled, the file watcher below detects changes automatically.
+Ownfoil-Plus scans a path as soon as you add it, looking for `nsp`, `nsz`, `xci`, `xcz` and `nup` files. The arrows button on a row rescans that one path, and `Scan library` rescans all of them. If enabled, the file watcher below detects changes automatically.
 
 ### File watcher
 
@@ -255,18 +313,48 @@ Ownfoil-Plus scans a path as soon as you add it, looking for `nsp`, `nsz`, `xci`
 
 Files moved, renamed, added or removed are reflected directly in your library, without a scan.
 
-Local directories are watched through the operating system, which notifies Ownfoil-Plus the moment something changes and costs nothing while idle, the polling interval is not used for them at all. Network filesystems (NFS, SMB, a mapped Windows drive) cannot do that, so they are checked at the interval you set instead, which is why a change on a NAS takes up to one interval to show up. Lower it if you want your library to react faster, at the cost of walking the whole tree more often.
+Local directories are watched through the operating system, which notifies Ownfoil-Plus the moment something changes and costs nothing while idle; the polling interval is not used for them. Network filesystems (NFS, SMB, a mapped Windows drive) cannot do that, so they are checked at the interval you set instead, which is why a change on a NAS takes up to one interval to show up. Lower it if you want your library to react faster, at the cost of walking the whole tree more often.
 
-### Management
-
-Automated library management. Everything in this section shares the `Submit` button at the bottom.
+### What the web shows
 
 | Setting | Default | Description |
 | --- | --- | --- |
+| `Show game background image in Library list view` | enabled | Each game's artwork behind its row in the List view. Each user can choose otherwise in My account. |
+| `Show the verification marks (valid, repack, corrupt)` | enabled | The icon beside each file on a game's page and in the List view. Each user can choose otherwise in My account. |
+| `Enable downloads from the Library page` | disabled | Lets anyone with shop access download files from the browser. |
+| `I have a Nintendo Switch 2` | disabled | Also shows in Sagas the Switch 2 games you don't have (see [Nintendo Switch 2](#nintendo-switch-2)). |
 | `Languages of language packs and commentary` | none | The languages you use. A DLC that is a language pack, voice-over pack or commentary in another language (read from its name: it must say it is such a pack and name one language) no longer counts as missing - in the complete filter, the cards' DLC count, the missing-DLC tile and the game page, which lists it as *Other language*. None chosen: every DLC counts. |
-| `Delete older updates` | disabled | Deletes older update files when a newer version of the same update is in your library. An older update marked *Keep* on its game's page (or with *Keep this update* in *Files > Outdated updates*) is never deleted - for the cheats that only work with that version, say. |
 
-#### File compression
+### Duplicates and old updates
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `Delete older updates` | disabled | Deletes older update files when a newer version of the same update is in your library. An older update marked *Keep* on its game's page (or with *Keep this update* in *Files > Outdated updates*) is never deleted - for the cheats that only work with that version, say. |
+| `Automatically resolve duplicate files` | disabled | When every copy of the same content has been fully verified, keeps the healthiest - valid, then repack, then corrupt - and deletes the rest. With a copy still unverified, or no clear best one, nothing is deleted: you choose in `Files > Duplicates`. |
+| `On a tie, prefer multi-content files` | disabled | Only with the one above, among copies with the same result. Checked first. |
+| `On a tie between a compressed and an uncompressed copy` | no preference | The same, to keep the compressed or the uncompressed one. Checked second. |
+| `On a tie, prefer the larger file` | disabled | The same, to keep the larger one. Checked last. |
+
+### File verification
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `Verify files` | enabled | Check that your files are original and intact. |
+| Depth | `Full hash` | `Signature only` or `Full hash`. |
+
+`Signature only` checks that the file decrypts and that every content header is signed by Nintendo. It is near instant, and it catches a file that isn't what it claims to be. `Full hash` also reads every byte and compares it against the hash the file itself declares, which is the only way to catch actual corruption.
+
+Files are verified in the background once identified. Each one ends up as:
+- `valid`: original content from Nintendo, intact.
+- `repack`: content has been modified, but metadata has been updated to allow integrity verification and it matches.
+- `modified`: content has been modified but integrity metadata has not been updated.
+- `corrupt`: the integrity of the content cannot be verified.
+
+A `corrupt` file should be deleted or replaced, as installation will fail, but anything else should be fine to keep.
+
+Verification is disabled entirely, with the controls greyed out, when no valid [console keys](#console-keys) are loaded.
+
+### File compression
 
 | Setting | Default | Description |
 | --- | --- | --- |
@@ -295,41 +383,22 @@ The compressed file is written next to the original, then every piece of content
 
 </details>
 
-#### File verification
-
-| Setting | Default | Description |
-| --- | --- | --- |
-| `Verify files` | enabled | Check that your files are original and intact. |
-| Depth | `Full hash` | `Signature only` or `Full hash`. |
-
-One aspect of library curation is to know whether or not the files in your collection are valid. This means different things for different users: some want to ensure every file is original and intact, while for others a modified but working file is enough. File verification is a tedious chore, but a mandatory one to make sure your backups will install and work, or if they need to be replaced.
-
-`Signature only` checks that the file decrypts and that every content header is signed by Nintendo. It is near instant, and it catches a file that isn't what it claims to be. `Full hash` also reads every byte and compares it against the hash the file itself declares, which is the only way to catch actual corruption.
-
-After files have been been successfully decrypted and identified, automatic verification will run in a background task. Using `signature` and content `hash` validation, each file will be classified as either:
-- `valid`: original content from Nintendo, intact.
-- `repack`: content has been modified, but metadata has been updated to allow integrity verification and it matches.
-- `modified`: content has been modified but integrity metadata has not been updated.
-- `corrupt`: the integrity of the content cannot be verified.
-
-A `corrupt` file should be deleted or replaced, as installation will fail, but anything else should be fine to keep.
-
-Verification is disabled entirely, with the controls greyed out, when no valid [console keys](#console-keys) are loaded.
-
-#### Organizer
+### Organizer
 
 | Setting | Default | Description |
 | --- | --- | --- |
 | `Enable organizer` | disabled | Move identified files into the paths built from the templates below. |
 | `Remove empty folders` | disabled | Remove folders left empty after files are moved out of them. |
 | `Windows compatible filenames` | disabled | Use filenames a Windows system can read. |
+| `Clean names` | disabled | Leaves out ™, ®, ©, `+`, colons and slashes from game names. |
+| `Naming language` | same as the library | Names files in another language than the web shows: in English, say, to avoid accents. |
 | `Take NFO, SFV and proof files along` | enabled | A file named as the game (`game.nfo` next to `game.nsp`) takes its new name, and a folder left holding only notes, checksums, images and a `Proof` folder (as a release comes) hands them all over - `.par2` recovery data included, so it is left empty. A name already taken where it would go stays where it is. |
 
 Once a file is identified, the organizer renders the matching template, and moves the file there if it isn't already. Paths are relative to the library path the file is in, and the extension is added automatically.
 
 By default, file names are sanitized based on the system running Ownfoil-Plus, for compatible characters. If Ownfoil-Plus is running on a Linux server but you are accessing your library on Windows (with an SMB or NFS mount), you can force the organizer to comply with file names that will render correctly in Windows.
 
-##### Templates
+#### Templates
 
 | Template | Default |
 | --- | --- |
@@ -374,14 +443,18 @@ The last 10 times Organize moved files are kept under *Settings > Library > Earl
 
 | Setting | Default | Description |
 | --- | --- | --- |
-| `Library Region` | `US` | Region used to get games informations. |
-| `Library Language` | `en` | Language used to get games informations. |
+| `Library Region` | `US` | Region of the catalogue. |
+| `Library Language` | `en` | Language of the games' names and descriptions. |
 
 This is the region and language of your shop, and for now it is the same for all users. It matches the names, descriptions and artwork for identified files. Changing it re-downloads titledb and, if the organizer is on, renames your files to match the new names.
 
 The available languages depend on the region you pick.
 
 `Console Keys file` is where you upload your keys - see [Console keys](#console-keys). Below it, `Master key revisions` says up to which firmware the keys open games (the newest revision they hold), and names any revision that is missing or that doesn't agree with the others - damaged, or mixed in from another dump.
+
+## Local artworks
+
+Downloads covers, banners and screenshots to your server and serves them from there, so neither the web nor your consoles connect to Nintendo's servers for them, and they keep showing if those servers are down. On by default (`Download artwork locally`). `View disk usage` says how much they take.
 
 ## Shop
 
@@ -397,18 +470,6 @@ Setting `Shop URL` lets Ownfoil-Plus tell the client which address the shop is s
 
 It only works on secure requests: if your reverse proxy still answers on plain `http`, or doesn't send `X-Forwarded-Proto`, none of this applies and your shop is unprotected. See [Remote access and HTTPS](./Install.md#remote-access-and-https).
 
-NUP files are never listed to consoles: Tinfoil, Sphaira and CyberFoil can't install them. They stay in the web library, to download from the browser.
-
-## Server network
-
-LAN discovery lets Sphaira and other compatible clients find the shop on your network with no address to type in. It answers on UDP port `8465`, which has to be reachable on the LAN: in Docker the container must use the host's network (`network_mode: host`), and on Windows the firewall must allow the app on private networks. Its switch here is the same as its card in [Services](#services).
-
-## NUP files
-
-A NUP (`.nup`) holds a decrypted game, its updates and its DLC in one file. Ownfoil-Plus reads it without console keys: it shows as one file holding each part (in the game page's *Files* dialog), it is verified by checking every file inside against its SHA-256, Organize moves it as one file (the `multi` template when it holds more than one part), and a NUP and an NSP or XCI of the same game are both kept - they are never duplicates of each other, nor outdated updates to remove (an update held only by a NUP never makes an update NSP obsolete).
-
-Checking a NUP also looks at the metadata no hash covers - a build ID that isn't 32 bytes, text that isn't UTF-8, names or icons by language that run past their record - and a NUP whose table of contents is hostile (names longer than a console takes, folders sharing their children) is refused. Metadata whose types an early packer counted from 0 is read one up, as the format means it; the file is never rewritten. A game rebuilt with its update inside (hacBrewPackLZ) counts as up to date.
-
 ### Client access
 
 | Setting | Default | Description |
@@ -420,7 +481,11 @@ Checking a NUP also looks at the metadata no hash covers - a build ID that isn't
 
 Disabling a client makes Ownfoil-Plus refuse it with a message.
 
-`Encrypt shop` compresses and encrypts the shop listing in a way only a real Tinfoil build can read, so only a Tinfoil client will be able to inspect the shop's content. Note that if a client other than Tinfoil is enabled (and not encryption is available), the shop content will be served in clear through their headers, rendering encryption useless.
+`Encrypt shop` compresses and encrypts the shop listing in a way only a real Tinfoil build can read, so only a Tinfoil client will be able to inspect the shop's content. It is only useful if Tinfoil is the only client enabled: the others can't read an encrypted shop, so they are served the same content in clear.
+
+## Server network
+
+`LAN discovery` lets Sphaira and other compatible clients find the shop on your network with no address to type in. It answers on UDP port `8465`, which has to be reachable on the LAN: in Docker the container must use the host's network (`network_mode: host`), and on Windows the firewall must allow the app on private networks. Its switch here is the same as its card in [Services](#services).
 
 ## Scheduler
 
@@ -450,21 +515,6 @@ A daily window, off by default, that runs at the chosen time (the server's local
 `Back up now` makes a backup on demand, and the list below it downloads or deletes any of them.
 
 To restore a backup: stop Ownfoil-Plus, extract the zip into your `config/` folder (it replaces `ownfoil.db`, `settings.yaml` and `keys.txt`), then start it again. TitleDB and artwork aren't in the backup; they're downloaded again automatically.
-
-## User registration
-
-People can make their own accounts when an admin turns on `Allow public registration`. New accounts browse and download games and set up Tinfoil and Sphaira (shop access) - never the administration or the saves.
-
-- **With the form** (`Create an account` on the sign-in page): user name, email and password. The account works once its email is verified from the link we send (it lasts a day, once); until then it can't sign in, on the web or from the console. An email nobody verified blocks no one: whoever owns it can still sign up with it. Signing up with an email that an account already uses answers the same and emails that account's owner. Needs email set up (`SMTP_*`, see Install.md).
-- **With Google** (`Sign in with Google`): makes the account with the Google email, already verified, and a user name taken from it. It also signs into an existing account with that same **verified** email. An account made with Google sets a password in My account to use Tinfoil and Sphaira.
-- **Forgot your password?** sends a link that works for an hour, once.
-
-| Setting | Default | What it does |
-|---|---|---|
-| `Allow public registration` | Off | Off: nobody makes accounts, with the form or with Google. |
-| `Server's public address` | - | Where links in emails point, such as `https://shop.example.com`. Needed for account emails: empty, signing up with the form and password resets are off (never the address a request came in on, which anyone can forge). |
-
-The section also shows whether email and Google are set up, and sends a test email. Existing accounts don't change: they can add an email in My account to use Google and password resets.
 
 ## Save vault
 
@@ -512,12 +562,6 @@ Users get the news by email on their own, with no channel needed: with notificat
 
 Account emails (verify your email, reset your password, the SMTP test) go out as HTML too: the shop's name in a header, a heading, a short explanation and the link as a button - spelled out underneath for mail clients that block it - with the plain text beside it.
 
-## Appearance
-
-| Setting | Default | Description |
-| --- | --- | --- |
-| `Default style` | `Joy-Con` | The color style of the web UI for everyone: `Joy-Con`, `Ownfoil-Plus` or `Neon` (`appearance.default_style`: `joycon`, `ownfoil`, `neon`). Each person can still pick another one for their own browser from the theme menu. |
-
 ## Workers
 
 | Setting | Default | Description |
@@ -527,8 +571,22 @@ Account emails (verify your email, reset your password, the SMTP test) go out as
 
 Workers are the processes that run everything in the background. More of them means more tasks in parallel like identifying, scanning, compressing.
 
-The second setting ensures CPU/disk heavy tasks do not loose the benefit of parallelism. Compression, decompression and verification read and write multi-GB files, and running several of them at once can be detrimental. If the files are on the same hard drive, parallel tasks will make the heads seek back and forth and will make processing time significantly longer.  So this limit caps them independently of the worker count, while light tasks keep flowing. Pick it based on where your library lives:
+Compressing, decompressing and verifying read and write many GB, and on a hard drive several at once take longer than one after another. The second setting caps them apart, while light tasks keep flowing. Pick it by where your library is:
 
 * __Network share or a single hard drive: `1`__ - avoids seek thrashing, the safe default.
 * __SATA SSD: `2` to `3`__ - no seek penalty, so you are limited by CPU.
 * __NVMe with spare CPU cores: raise it towards your core count__ - each compression uses about 3 to 4 threads, so the CPU, not the disk, is the ceiling.
+
+## Appearance
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `Default style` | `Joy-Con` | The color style of the web UI for everyone: `Joy-Con`, `Ownfoil-Plus` or `Neon` (`appearance.default_style`: `joycon`, `ownfoil`, `neon`). Each person can still pick another one for their own browser from the theme menu. |
+
+## Backup
+
+`Export settings` saves your settings to a file, and `Import settings` loads one. Tick `Without sensitive data` to share the file: it leaves out the Tinfoil keys and the clients' saved values, and importing it keeps the ones you have. For the database and the console keys too, use [Maintenance & backups](#maintenance--backups).
+
+## Clean Library
+
+Makes Ownfoil-Plus forget every file it tracks, with its verification. It can't be undone, so it asks you to type `RESET`. No file on your disk is deleted, and users and settings stay. Scan the library afterwards to find everything again.
