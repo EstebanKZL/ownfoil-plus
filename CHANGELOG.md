@@ -4,9 +4,19 @@ What changed in each version of Ownfoil-Plus, newest first. It covers this fork'
 changes on top of [Ownfoil](https://github.com/a1ex4/ownfoil); see that project for its
 history. Versions up to 6.2.5.50 are in [docs/CHANGELOG-old.md](docs/CHANGELOG-old.md).
 
-## [Unreleased]
+## [6.2.5.66]
 
-Housekeeping only: the app does exactly the same.
+- **Settings opens on a new install.** It read TitleDB's list of regions and languages from
+  the data folder, which a new install doesn't have until the first download ends: right
+  when the admin account has to be made, the page answered with an error 500. Until the
+  list arrives it offers the default language and the ones already chosen, so nothing
+  changes by saving meanwhile. The same goes for a list left half written.
+- **On Windows, `ownfoil.bat` opens this project.** Running the server from Python leaves
+  that file next to the data, to open it with a double click next time, but it still
+  downloaded the original Ownfoil. One written by an earlier version is corrected by
+  itself; one you changed is left alone. The desktop programs never used it.
+
+The repository was also tidied, without changing the app:
 
 - **Moved**: the screenshots, from `image/` to `docs/images/`; the changes up to 6.2.5.50,
   from this file to `docs/CHANGELOG-old.md`.
