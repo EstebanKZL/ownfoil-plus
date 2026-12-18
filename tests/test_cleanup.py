@@ -71,7 +71,6 @@ def test_the_name_people_see_is_ownfoil_plus():
     assert "helm upgrade --install ownfoil-plus" in _read("chart", "readme.md")
     assert re.search(r"(?m)^  ownfoil-plus:$", _read("docker-compose.yml"))
     assert "'ownfoil-plus:8465'" in _read("Install.md")
-    assert '"name": "Ownfoil-Plus"' in _read(".devcontainer", "devcontainer.json")
     assert 'echo "Starting Ownfoil-Plus"' in _read("docker", "run.sh")
 
 

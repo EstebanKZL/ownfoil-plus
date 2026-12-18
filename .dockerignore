@@ -9,7 +9,7 @@
 __pycache__/
 *.py[cod]
 tests/
-image/
+docs/
 *.md
 LICENSE.md
 chart/
