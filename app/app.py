@@ -608,12 +608,32 @@ def admin_page():
     return render_template('dashboard.html', title='Dashboard',
                            admin_account_created=admin_account_created())
 
+def _catalogue_languages():
+    """TitleDB's regions and their languages. Until its first download ends the file isn't
+    there (a mounted or custom data folder doesn't have the one shipped with the app), or
+    may be half written: then, the default and the pairs already in the settings."""
+    try:
+        with open(os.path.join(TITLEDB_DIR, 'languages.json'), encoding='utf-8') as f:
+            languages = json.load(f)
+        if languages and isinstance(languages, dict):
+            return dict(sorted(languages.items()))
+    except (OSError, ValueError):
+        pass
+    settings = get_settings()
+    organizer = settings['library']['management']['organizer']
+    default = DEFAULT_SETTINGS['titles']
+    languages = {}
+    for region, language in ((default['region'], default['language']),
+                             (settings['titles']['region'], settings['titles']['language']),
+                             (organizer.get('name_region'), organizer.get('name_language'))):
+        if region and language and language not in languages.setdefault(region, []):
+            languages[region].append(language)
+    return dict(sorted(languages.items()))
+
 @app.route('/admin/settings')
 @access_required('admin')
 def settings_page():
-    with open(os.path.join(TITLEDB_DIR, 'languages.json')) as f:
-        languages = json.load(f)
-        languages = dict(sorted(languages.items()))
+    languages = _catalogue_languages()
     return render_template(
         'settings.html',
         title='Settings',
@@ -1431,9 +1451,7 @@ def set_titles_settings_api():
     title_settings = request.json
     region = title_settings['region']
     language = title_settings['language']
-    with open(os.path.join(TITLEDB_DIR, 'languages.json')) as f:
-        languages = json.load(f)
-        languages = dict(sorted(languages.items()))
+    languages = _catalogue_languages()
 
     if region not in languages or language not in languages[region]:
         resp = {

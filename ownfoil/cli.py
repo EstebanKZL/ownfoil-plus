@@ -19,17 +19,25 @@ def _app_dir():
     return os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'app')
 
 
+LAUNCHER = ('@echo off\n'
+            'uv tool run --from git+https://github.com/{repo} ownfoil "%~dp0."\n'
+            'pause\n')
+
+
 def _write_windows_launcher(base_dir):
-    """Drop a double-clickable .bat next to config/data so Windows users don't need a terminal next time."""
+    """Drop a double-clickable .bat next to config/data so Windows users don't need a terminal next time.
+
+    One already there stays, the user may have changed it - except the exact one written
+    up to 6.2.5.65, which opened the original Ownfoil instead of this project."""
     if os.name != 'nt':
         return
     bat_path = os.path.join(base_dir, 'ownfoil.bat')
     if os.path.exists(bat_path):
-        return
+        with open(bat_path, encoding='utf-8', errors='replace') as f:
+            if f.read() != LAUNCHER.format(repo='a1ex4/ownfoil'):
+                return
     with open(bat_path, 'w', newline='\r\n') as f:
-        f.write('@echo off\n')
-        f.write('uv tool run --from git+https://github.com/a1ex4/ownfoil ownfoil "%~dp0."\n')
-        f.write('pause\n')
+        f.write(LAUNCHER.format(repo='EstebanKZL/ownfoil-plus'))
 
 
 def _should_open_browser(no_browser_flag, environ):
