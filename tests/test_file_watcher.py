@@ -18,6 +18,7 @@ The test cases (inputs) and their expected library events (outputs) are declared
 in the ``CASES`` table; a single parametrised test drives them uniformly.
 """
 
+import errno
 import itertools
 import os
 import sys
@@ -435,5 +436,55 @@ def test_watcher_skips_disabled_path(monkeypatch, tmp_path):
     try:
         assert w.add_directory(str(lib)) is False
         assert str(lib) not in w.scheduler_map
+    finally:
+        w.stop()
+
+
+def _limit_reached(*args, **kwargs):
+    raise OSError(errno.ENOSPC, "inotify watch limit reached")
+
+
+def test_a_folder_past_the_system_limit_is_polled(monkeypatch, tmp_path):
+    """Linux limits how many folders can be watched. Reaching it must not stop the server from
+    starting (the libraries are added at startup), nor leave the library without a watcher."""
+    _stub_settings(monkeypatch,
+                   get_library_paths=lambda: [],
+                   get_watcher_config=lambda: {"enabled": True, "polling_interval": 5})
+    monkeypatch.setattr(file_watcher, "is_network_path", lambda p: False)
+
+    lib = tmp_path / "lib"
+    lib.mkdir()
+    w = file_watcher.Watcher(lambda evs: None)
+    w.run()
+    try:
+        monkeypatch.setattr(w.native, "schedule", _limit_reached)
+        assert w.add_directory(str(lib))
+        observer, _ = w.scheduler_map[str(lib)]
+        assert isinstance(observer, PollingObserver)
+        assert observer.is_alive()
+        assert w.remove_directory(str(lib))
+        assert not observer.is_alive()
+    finally:
+        w.stop()
+
+
+def test_libraries_are_polled_when_the_native_observer_cannot_start(monkeypatch, tmp_path):
+    """With no inotify instance left the native observer never starts, and scheduling on it
+    would succeed without watching anything."""
+    _stub_settings(monkeypatch,
+                   get_library_paths=lambda: [],
+                   get_watcher_config=lambda: {"enabled": True, "polling_interval": 5})
+    monkeypatch.setattr(file_watcher, "is_network_path", lambda p: False)
+
+    lib = tmp_path / "lib"
+    lib.mkdir()
+    w = file_watcher.Watcher(lambda evs: None)
+    monkeypatch.setattr(w.native, "start", _limit_reached)
+    w.run()  # must not raise
+    try:
+        assert w.add_directory(str(lib))
+        observer, _ = w.scheduler_map[str(lib)]
+        assert isinstance(observer, PollingObserver)
+        assert observer.is_alive()
     finally:
         w.stop()
