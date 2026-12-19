@@ -15,6 +15,7 @@ import contextlib
 import json
 import os
 import sqlite3
+import time
 import types
 
 import pytest
@@ -160,6 +161,53 @@ def test_main_db_keeps_wal(install):
     with install.app.app_context():
         mode = db_mod.db.session.execute(sa.text('PRAGMA main.journal_mode')).scalar()
     assert mode == 'wal'
+
+
+@pytest.fixture
+def no_replace(install, monkeypatch):
+    """Windows with titles.db open somewhere: the file can't be replaced."""
+    real = os.replace
+
+    def refuse(src, dst):
+        if dst == install.titles_db:
+            raise PermissionError(5, 'Access is denied', dst)
+        return real(src, dst)
+
+    monkeypatch.setattr(titledb.store.os, 'replace', refuse)
+
+
+def test_a_rebuild_gets_in_while_titles_db_is_open(install, no_replace):
+    """Every process keeps it open (the web one in its idle connections, a worker for as long
+    as its task lasts), so on Windows the first catalogue of a new install never got in."""
+    init_db(install.app)
+    count = 'SELECT COUNT(*) FROM titledb.titles'
+    with install.app.app_context():
+        with db_mod.db.engine.connect() as held:
+            assert held.exec_driver_sql(count).scalar() == 0
+            _import(install)
+            # The connection that was open all along sees the new catalogue.
+            assert held.exec_driver_sql(count).scalar() == 1
+    assert not os.path.exists(install.titles_db + '.new')
+    assert _meta(install.titles_db, 'imported_locale') == 'US.en'
+    assert _meta(install.titles_db, 'schema_version') == titledb.schema.fingerprint()
+
+
+def test_a_rebuild_that_cannot_get_in_keeps_the_old_catalogue(install, no_replace, monkeypatch):
+    """A query that never ends must not leave the task waiting forever, nor half a file."""
+    init_db(install.app)
+    _import(install)
+    monkeypatch.setattr(titledb.store, 'COPY_TIMEOUT', 0.5)
+    with contextlib.closing(sqlite3.connect(install.titles_db)) as reader:
+        reader.execute('BEGIN')
+        reader.execute('SELECT * FROM titles').fetchone()
+        started = time.monotonic()
+        with pytest.raises(TimeoutError):
+            _import(install, titles={TITLE_ID: TITLEDB_RECORD,
+                                     "0100000000020000": dict(TITLEDB_RECORD, id="0100000000020000")})
+        assert time.monotonic() - started < 20
+    with contextlib.closing(sqlite3.connect(install.titles_db)) as conn:
+        assert conn.execute('SELECT COUNT(*) FROM titles').fetchone()[0] == 1
+        assert conn.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'
 
 
 def test_rebuilt_db_keeps_the_schema_and_fingerprint(install):

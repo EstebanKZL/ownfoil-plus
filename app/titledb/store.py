@@ -25,6 +25,9 @@ from titledb.schema import (OVERRIDE_SOURCES, SOURCE_CUSTOM, SOURCE_PRIORITY,
 
 logger = logging.getLogger('main')
 
+# How long a rebuilt titles.db waits for the running queries, where it can't be swapped in.
+COPY_TIMEOUT = 60
+
 # (json_key, column_name, json_type), json_type: 's'=scalar, 'j'=list/object (json-encoded)
 _TITLES_COLUMNS = schema.column_map(schema.titles)
 _CNMTS_COLUMNS = schema.column_map(schema.cnmts)
@@ -236,20 +239,28 @@ def import_from_json(region_file, locale):
 def _replace_titles_db(new_path):
     """Move the freshly built DB into place, atomically for readers.
 
-    Windows refuses to replace a file that other open handles still hold, and every pooled
-    main connection keeps titles.db ATTACHed, so drop those handles and retry there. That
-    retry needs a Flask app context, which callers have via the worker's task loop.
+    Windows refuses to replace a file any process has open, and titles.db always is: the web
+    process ATTACHes it to its connections and a worker keeps one for as long as its task
+    lasts. There its content is copied into the open file instead, in one transaction.
     """
-    for attempt in range(3):
-        try:
-            os.replace(new_path, TITLES_DB_FILE)
-            return
-        except PermissionError:
-            if attempt == 2:
-                raise
-            from db import db
-            db.engine.dispose()  # closes idle pooled connections; in-flight ones on return
-            time.sleep(1)
+    try:
+        os.replace(new_path, TITLES_DB_FILE)
+    except PermissionError:
+        _copy_titles_db(new_path)
+        os.remove(new_path)
+
+
+def _copy_titles_db(new_path):
+    deadline = time.monotonic() + COPY_TIMEOUT
+
+    def progress(status, _remaining, _total):
+        # backup() retries for as long as a reader is in the way; raising rolls it back.
+        if status != sqlite3.SQLITE_DONE and time.monotonic() > deadline:
+            raise TimeoutError(f'titles.db stayed busy for {COPY_TIMEOUT} seconds')
+
+    with contextlib.closing(sqlite3.connect(new_path)) as new, \
+            contextlib.closing(sqlite3.connect(TITLES_DB_FILE, timeout=1)) as current:
+        new.backup(current, progress=progress)
 
 
 def _import_titles(conn, path):
