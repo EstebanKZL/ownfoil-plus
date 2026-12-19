@@ -4,6 +4,18 @@ What changed in each version of Ownfoil-Plus, newest first. It covers this fork'
 changes on top of [Ownfoil](https://github.com/a1ex4/ownfoil); see that project for its
 history. Versions up to 6.2.5.50 are in [docs/CHANGELOG-old.md](docs/CHANGELOG-old.md).
 
+## [6.2.5.68]
+
+- **On Linux, a library with more folders than the system can watch is watched whole.**
+  Linux has a limit (`fs.inotify.max_user_watches`). In 6.2.5.67 only part of such a library
+  was watched, without a word in the log; before that, the server could fail to start. Now
+  the log says so and that library is checked at the polling interval, like a network
+  folder, so no change is missed.
+- **Dependencies**: `urllib3` 2.8.1 (four security fixes, three of high severity: proxy
+  headers leaked in redirects and downloads that exhaust the memory or never end), `PyYAML`
+  6.0.5 (one security fix, and errors that 6.0.4 brought), `watchdog` 7.1.1 and
+  `strawberry-graphql` 0.345.4.
+
 ## [6.2.5.67]
 
 - **On Windows, the game catalogue of a new install loads.** TitleDB was downloaded and

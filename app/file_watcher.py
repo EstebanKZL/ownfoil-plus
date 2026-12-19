@@ -21,7 +21,7 @@ class Watcher:
         self.callback = callback
         self.event_handler = Handler(self.callback)
         # Local paths (and the config file) share one native observer (inotify/FSEvents);
-        # each network path gets a dedicated PollingObserver with its own interval.
+        # each network path, or one the system can't watch, gets a dedicated PollingObserver.
         self.native = Observer()
         self.scheduler_map = {}  # directory -> (observer, watch)
         self._lock = threading.RLock()  # guards scheduler_map/directories/_watcher_config
@@ -32,8 +32,12 @@ class Watcher:
         self._started = True
         # Start the native observer plus any dedicated pollers already scheduled before startup.
         for obs in {self.native, *(obs for obs, _ in self.scheduler_map.values())}:
-            if not obs.is_alive():
+            if obs.is_alive():
+                continue
+            try:
                 obs.start()
+            except OSError as e:
+                logger.error(f'Could not start a file observer: {e}')
         logger.debug('Successfully started observers.')
 
     def stop(self):
@@ -42,7 +46,8 @@ class Watcher:
         for obs in observers:
             obs.stop()
         for obs in observers:
-            obs.join()
+            if obs.is_alive():  # one that never started can't be joined
+                obs.join()
         logger.debug('Successfully stopped observers.')
 
     def add_directory(self, directory):
@@ -57,20 +62,33 @@ class Watcher:
             if not config['enabled']:
                 logger.info(f'File watcher disabled for {directory}, not monitoring.')
                 return False
-            network = is_network_path(directory)
-            if network:
-                observer = PollingObserver(timeout=config['polling_interval'])
-                if self._started:
-                    observer.start()
+            if is_network_path(directory):
+                observer, watch = self._poll(directory, config)
                 logger.info(f'Watching {directory} via polling every {config["polling_interval"]}s (network filesystem).')
             else:
-                observer = self.native
-                logger.info(f'Watching {directory} via native observer (local filesystem).')
-            watch = observer.schedule(self.event_handler, directory, recursive=True)
+                try:
+                    if self._started and not self.native.is_alive():
+                        raise OSError('the native observer is not running')
+                    observer, watch = self.native, self.native.schedule(self.event_handler, directory, recursive=True)
+                    logger.info(f'Watching {directory} via native observer (local filesystem).')
+                except OSError as e:
+                    # Linux limits how many folders can be watched (fs.inotify.max_user_watches),
+                    # and a big library can reach it.
+                    logger.warning(f'The system cannot watch {directory} ({e}): checking it every '
+                                   f'{config["polling_interval"]}s instead. On Linux, raising '
+                                   'fs.inotify.max_user_watches avoids it.')
+                    observer, watch = self._poll(directory, config)
             self.scheduler_map[directory] = (observer, watch)
             self.directories.add(directory)
             self.event_handler.add_directory(directory)
             return True
+
+    def _poll(self, directory, config):
+        """Watch a directory with its own polling observer. Returns (observer, watch)."""
+        observer = PollingObserver(timeout=config['polling_interval'])
+        if self._started:
+            observer.start()
+        return observer, observer.schedule(self.event_handler, directory, recursive=True)
 
     def add_file_callback(self, filepath, callback):
         """Watch a single file via its parent directory; invoke callback() on change."""

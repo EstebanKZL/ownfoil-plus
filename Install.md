@@ -70,7 +70,7 @@ To see what the container says: `docker logs -f ownfoil-plus`.
 | Image tag | What you get |
 | --- | --- |
 | `latest` | The newest release, rebuilt every week with fresh security patches. |
-| `6.2.5.67` | That exact release. Every version is on the [releases page](https://github.com/EstebanKZL/ownfoil-plus/releases). |
+| `6.2.5.68` | That exact release. Every version is on the [releases page](https://github.com/EstebanKZL/ownfoil-plus/releases). |
 
 # Using the desktop program
 

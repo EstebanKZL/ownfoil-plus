@@ -309,11 +309,13 @@ Ownfoil-Plus scans a path as soon as you add it, looking for `nsp`, `nsz`, `xci`
 | Setting | Default | Description |
 | --- | --- | --- |
 | `Enable file watcher` | enabled | Watch your library paths for changes. |
-| `Polling interval` | `60` seconds | How often network paths are checked. |
+| `Polling interval` | `60` seconds | How often network paths, and local ones over the system's limit, are checked. |
 
 Files moved, renamed, added or removed are reflected directly in your library, without a scan.
 
 Local directories are watched through the operating system, which notifies Ownfoil-Plus the moment something changes and costs nothing while idle; the polling interval is not used for them. Network filesystems (NFS, SMB, a mapped Windows drive) cannot do that, so they are checked at the interval you set instead, which is why a change on a NAS takes up to one interval to show up. Lower it if you want your library to react faster, at the cost of walking the whole tree more often.
+
+Linux limits how many folders can be watched. If a library goes over it, the log says so and that library is checked at the interval too. To have instant changes back, raise `fs.inotify.max_user_watches` on the host (with Docker, on the machine that runs it) and restart.
 
 ### What the web shows
 
