@@ -4,6 +4,18 @@ What changed in each version of Ownfoil-Plus, newest first. It covers this fork'
 changes on top of [Ownfoil](https://github.com/a1ex4/ownfoil); see that project for its
 history. Versions up to 6.2.5.50 are in [docs/CHANGELOG-old.md](docs/CHANGELOG-old.md).
 
+## [6.2.5.67]
+
+- **On Windows, the game catalogue of a new install loads.** TitleDB was downloaded and
+  built, but the finished file couldn't take the place of the empty one: Windows doesn't
+  replace a file that is open, and the server and its workers always have it open. The log
+  said `titledb update failed at startup` and no game had a name. There the new catalogue
+  is now copied into the open file, in one step: whoever is reading sees the old one or the
+  new one, never half. Linux, macOS and Docker never had the problem.
+- **Dependencies**: `watchdog` 7.1 (on Linux, folders copied or moved whole into a library
+  are no longer missed), `strawberry-graphql` 0.345.3, `zstandard` 0.26 and `PyYAML` 6.0.4,
+  and the GitHub actions that test and publish each version.
+
 ## [6.2.5.66]
 
 - **Settings opens on a new install.** It read TitleDB's list of regions and languages from
